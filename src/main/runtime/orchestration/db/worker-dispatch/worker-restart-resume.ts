@@ -1,3 +1,4 @@
+import { enforcing } from '../../policy/worker-policy'
 // A terminal worker whose terminal a daemon loss or reboot took, resumed once in its own conversation.
 
 import { isResumableTuiAgent } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
@@ -37,6 +38,9 @@ export function claimWorkerRestartResume(
   dispatchId: string,
   stage: WorkerRestartStage = WORKER_RESTART_RESUMED_STAGE
 ): WorkerRestartResumeClaim | null {
+  if (enforcing()) {
+    return null
+  }
   db.db.exec('BEGIN IMMEDIATE')
   try {
     const claim = readClaimable(db, dispatchId)

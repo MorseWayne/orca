@@ -1,3 +1,4 @@
+import type { Admission } from '../../../../../orchestration/policy/worker-policy'
 import type { RpcCallerScope } from '../../../../callers/rpc-caller-scope'
 import type { OrcaRuntimeService } from '../../../../../orca-runtime'
 import type { OrchestrationDb } from '../../../../../orchestration/db/orchestration-db'
@@ -23,6 +24,7 @@ export type WorkerStartInput = z.infer<typeof WorkerStartParams> & {
 }
 
 export type LocalWorkerStartRequest = {
+  admission?: Admission
   params: WorkerStartInput
   runtime: OrcaRuntimeService
   db: OrchestrationDb

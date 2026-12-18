@@ -1,3 +1,4 @@
+import { refuseUnverified } from '../../policy/worker-policy'
 import type { DispatchContextRow } from '../orchestration-records'
 import { OrchestrationError } from '../../orchestration-error'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
@@ -50,6 +51,7 @@ export function createDispatchContext(
     maxDepth: number
   }
 ): DispatchContextRow {
+  refuseUnverified('direct_dispatch_unverified')
   const { taskId, assigneeHandle, assigneePaneKey, launchTokenHash, processIncarnation } = params
   const depth = this.resolveChildDispatchDepth(params.creator, params.maxDepth)
   const task = this.getTask(taskId)

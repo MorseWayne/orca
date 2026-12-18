@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { expect, it, vi } from 'vitest'
 import { formatOrcaSessionAddress } from '../../../../../../../shared/agent-session/identity/orca-session-address'
 import { testOrcaSessionId } from '../../../../../../../shared/agent-session/identity/orca-session-address-test-fixture'
@@ -25,6 +28,7 @@ const ADDRESS = formatOrcaSessionAddress(SESSION)
 const WORKSPACE = 'repo::worktree'
 
 type Scenario = {
+  policy?: boolean
   name: string
   agent: TuiAgent
   model?: string
@@ -84,6 +88,17 @@ const CLAUDE_BOTH_SAVED = {
 }
 
 it.each<Scenario>([
+  ...(['codex', 'claude', 'antigravity'] as const).map((agent) => ({
+    name: `managed role maps to ${agent} at the chat create boundary`,
+    policy: true,
+    agent,
+    model: agent === 'claude' ? 'sonnet' : agent === 'codex' ? 'gpt-5.4' : 'gemini-4-neon',
+    effort: 'high',
+    coordinatorPermission: 'ask' as const,
+    coordinatorAgent: 'codex' as const,
+    settings: {},
+    expected: {}
+  })),
   {
     name: 'Codex --model Sol with no saved Sol entry drops Terra effort and serviceTier',
     agent: 'codex',
@@ -289,6 +304,7 @@ it.each<Scenario>([
   }
 ])('$name', async (scenario) => {
   const { db, runtime } = createWorkerReleaseFixture()
+  const dir = scenario.policy ? mkdtempSync(join(tmpdir(), 'orca-managed-')) : undefined
   const record = {
     ...agentSessionRecordFixture(agentSessionLeaseFixture({ sessionId: SESSION })),
     provider: scenario.coordinatorAgent ?? scenario.agent,
@@ -356,6 +372,68 @@ it.each<Scenario>([
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the stub ends the launch at host create and supplies the reads made before it.
   setStructuredAgentSessionHost(host as never)
   try {
+    if (dir) {
+      const file = join(dir, 'policy.yaml')
+      writeFileSync(
+        file,
+        JSON.stringify({
+          version: 1,
+          limits: { runtime: 3, rootTask: 2, maxDepth: 1 },
+          nativeDelegation: 'outsideScope',
+          roles: {
+            build: { agent: scenario.agent, model: scenario.model, effort: 'high', surface: 'chat' }
+          }
+        })
+      )
+      vi.stubEnv('ORCA_WORKER_POLICY_FILE', file)
+      vi.stubEnv('ORCA_WORKER_POLICY_MODE', 'enforce')
+      vi.spyOn(runtime, 'showManagedTerminalWorkspace').mockResolvedValue({
+        id: WORKSPACE,
+        repoId: 'repo'
+      } as never)
+      vi.spyOn(runtime, 'detectProjectLaunchContext').mockResolvedValue({
+        agents: [scenario.agent],
+        executionContext: {
+          kind: 'host',
+          projectRuntime: { status: 'resolved', runtime: { kind: 'local-host' } }
+        }
+      } as never)
+      vi.spyOn(runtime, 'resolveStructuredAgentCatalogWorkspacePath').mockResolvedValue(dir)
+      vi.spyOn(runtime, 'structuredAgentModelCatalog').mockResolvedValue({
+        read: async () => ({
+          origin: 'probe',
+          fetchedAt: Date.now(),
+          models: [{ id: scenario.model, efforts: [{ value: 'high' }] }]
+        })
+      } as never)
+      const run = db.createRun({
+        objective: 'managed',
+        coordinatorHandle: null,
+        coordinatorPaneKey: null,
+        coordinatorOrcaSessionId: SESSION
+      })
+      const task = db.createTask({ runId: run.id, spec: 'managed work' })
+      const receipt = await startWorker(
+        { from: ADDRESS, run: run.id, task: task.id, role: 'build', worktree: 'current' },
+        {
+          runtime,
+          orchestrationCaller: caller,
+          orchestrationMutation: {
+            requestId: 'role-test',
+            method: 'orchestration.workerStart',
+            callerFingerprint: 'coordinator',
+            payloadHash: 'request'
+          }
+        }
+      )
+      expect(receipt).toMatchObject({ mode: { mode: 'structured' }, state: 'failed' })
+      expect(create.mock.lastCall?.[1].options).toMatchObject({
+        model: scenario.model,
+        effort: scenario.effort
+      })
+      expect(runtime.createTerminal).not.toHaveBeenCalled()
+      return
+    }
     const receipt = await startWorker(
       {
         from: scenario.coordinatorPermission ? ADDRESS : 'term_coord',
@@ -370,6 +448,10 @@ it.each<Scenario>([
     expect(create).toHaveBeenCalledTimes(1)
     expect(create.mock.lastCall?.[1].options).toEqual(scenario.expected)
   } finally {
+    if (dir) {
+      vi.unstubAllEnvs()
+      rmSync(dir, { recursive: true, force: true })
+    }
     setStructuredAgentSessionHost(null)
     db.close()
     vi.restoreAllMocks()

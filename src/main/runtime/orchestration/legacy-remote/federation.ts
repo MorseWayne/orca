@@ -1,3 +1,4 @@
+import { refuseUnverified } from '../policy/worker-policy'
 import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import { waitForWorkerAgentReady } from '../../terminal/wait/launched-agent-composer-readiness'
 import { agentStartupBlockedMessage } from '../../terminal/wait/agent-startup-blocked-message'
@@ -47,6 +48,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS = [
     share: 'not-shared',
     params: FederationAttachStartParams,
     handler: async (params, context) => {
+      refuseUnverified('federation_unverified')
       const { runtime, orchestrationMutation } = context
       if (!orchestrationMutation) {
         throw new OrchestrationError(
@@ -69,11 +71,8 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS = [
         )
       }
       const createsWorktree = params.worktree === 'new-top-level'
-      const targetLabel = workerStartTargetLabel({
-        ...params,
-        createsWorktree,
-        requestedWorktree: params.worktree
-      })
+      const requestedWorktree = params.worktree
+      const targetLabel = workerStartTargetLabel({ ...params, createsWorktree, requestedWorktree })
       const { agent, launch } = await refuseUnmatchedWorkerSelector(targetLabel, () =>
         prepareFederationWorkerLaunchOnHost({ params, createsWorktree, runtime })
       )

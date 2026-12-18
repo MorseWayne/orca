@@ -1,0 +1,33 @@
+name: Worker policy validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tc:cli
+      - run: pnpm tc:node
+      - run: pnpm test src/main/runtime/orchestration/policy worker-model-option-seed.test.ts worker-retry-launch-handler.test.ts remote-owned-route.test.ts federation-attach-agent-check.test.ts --maxWorkers=2
+      - run: pnpm run build:cli
+      - run: pnpm run build:electron-vite
