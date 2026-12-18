@@ -1,3 +1,4 @@
+import { configurePreviewProfile } from './worker-policy-preview'
 import { installElectronNativeServices } from '../host/electron-native-services'
 import { captureBackendBootstrap } from '../backend-desktop/backend-supervisor'
 import { app } from 'electron'
@@ -114,6 +115,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   const isDev = !app.isPackaged
   // Resolve Windows appData before recovery/instance-lock steps can read userData.
   ensureWindowsAppDataPath(app)
+  configurePreviewProfile(app)
   if (runProfileStateRecoveryPreflight()) {
     return false
   }
