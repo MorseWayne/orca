@@ -45,6 +45,7 @@ export function verifyWorkerAcquisition(
     !selected ||
     policy?.digest !== row.digest ||
     selected.agent !== record.provider ||
+    (selected.agent === 'claude' && record.options?.fastMode !== 'false') ||
     selected.model !== record.options?.model ||
     selected.effort !== record.options?.effort
   ) {
@@ -115,6 +116,7 @@ export function checkBrief(
     selected.dispatch !== dispatch ||
     selected.drift ||
     selected.agent !== record.provider ||
+    (selected.agent === 'claude' && record.options?.fastMode !== 'false') ||
     selected.model !== record.options?.model ||
     selected.effort !== record.options?.effort
   ) {
@@ -125,14 +127,15 @@ export function checkBrief(
 export function observeSelection(
   db: OrchestrationDb | null,
   session: string,
-  observed: { model?: string | null; effort?: string | null }
+  observed: { model?: string | null; effort?: string | null; fastMode?: boolean }
 ) {
   const lock = activeSelection(db, session)
   if (
     !db ||
     !lock ||
     lock.drift ||
-    ((!observed.model || observed.model === lock.model) &&
+    ((lock.agent !== 'claude' || observed.fastMode === undefined || observed.fastMode === false) &&
+      (!observed.model || observed.model === lock.model) &&
       (!observed.effort || observed.effort === lock.effort))
   ) {
     return

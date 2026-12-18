@@ -429,7 +429,8 @@ it.each<Scenario>([
       expect(receipt).toMatchObject({ mode: { mode: 'structured' }, state: 'failed' })
       expect(create.mock.lastCall?.[1].options).toMatchObject({
         model: scenario.model,
-        effort: scenario.effort
+        effort: scenario.effort,
+        ...(scenario.agent === 'claude' ? { fastMode: 'false' } : {})
       })
       expect(runtime.createTerminal).not.toHaveBeenCalled()
       return

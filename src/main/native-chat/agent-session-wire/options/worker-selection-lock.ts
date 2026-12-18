@@ -9,7 +9,7 @@ export type WorkerSelectionDeps = {
   ) => { agent: string; model: string; effort: string; drift: number | null } | undefined
   observeWorkerSelection?: (
     session: string,
-    observed: { model?: string | null; effort?: string | null }
+    observed: { model?: string | null; effort?: string | null; fastMode?: boolean }
   ) => void
 }
 
@@ -27,13 +27,20 @@ export function workerSelectionRefusal(
     return
   }
   if ('key' in change) {
-    if (change.key !== 'model' && change.key !== 'effort') {
+    if (
+      change.key !== 'model' &&
+      change.key !== 'effort' &&
+      !(lock.agent === 'claude' && change.key === 'fastMode')
+    ) {
       return
     }
   } else if ('provider' in change) {
     const next = change.selection ?? change.options
     if (
       !change.staged &&
+      (lock.agent !== 'claude' ||
+        (next?.fastMode === 'false' &&
+          (change.options?.fastMode === undefined || change.options.fastMode === 'false'))) &&
       !lock.drift &&
       change.provider === lock.agent &&
       next?.model === lock.model &&
@@ -47,7 +54,7 @@ export function workerSelectionRefusal(
     refusal: refuse(
       'agent_session_operation_invalid',
       { reason: 'optionRejected' },
-      'Managed worker model and effort are locked for this assignment.'
+      'Managed worker model, effort and dependent options are locked for this assignment.'
     )
   }
 }

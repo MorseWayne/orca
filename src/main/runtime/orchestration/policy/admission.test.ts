@@ -201,6 +201,24 @@ describe('transactional worker policy', () => {
     expect(db.getTask(taskId)).toMatchObject({ status: 'completed', result: '5' })
     expect(workerSelectionRefusal(deps, session, { key: 'model' })).toBeUndefined()
   })
+  it('records Claude Fast mode drift only in enforce mode', () => {
+    const session = 'claude-worker'
+    const { dispatch } = db.createStartingWorkerDispatch({
+      creator: { kind: 'system' },
+      maxDepth: 8,
+      taskId: task(),
+      runtimeEpoch: 'test',
+      admission: observeWorkerStart({ role: 'review' }),
+      startOptions: {}
+    })
+    markWorkerChat(db, dispatch.id, session)
+    vi.stubEnv('ORCA_WORKER_POLICY_MODE', 'audit')
+    observeSelection(db, session, { fastMode: true })
+    vi.stubEnv('ORCA_WORKER_POLICY_MODE', 'enforce')
+    expect(activeSelection(db, session)?.drift).toBeNull()
+    observeSelection(db, session, { fastMode: true })
+    expect(activeSelection(db, session)?.drift).toBe(1)
+  })
   it('blocks later sends after a provider reports drift', () => {
     const session = 'worker'
     const { dispatch } = start(task())
