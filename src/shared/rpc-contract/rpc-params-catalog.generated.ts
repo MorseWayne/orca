@@ -438,6 +438,7 @@ import { UiSetWorkspaceNotificationMuted } from './client-ui/client-ui-notificat
 import { FeatureInteractionIdParam, UiUpdate } from './client-ui/client-ui-params'
 import { ClientWorkspaceViewParams } from './client-ui/client-workspace-view-params'
 import { SidebarSessionBeginParams } from './client-ui/sidebar-session-params'
+import { draftRequest } from './client-ui/worker-route-params'
 import {
   AbortImageUpload,
   AppendImageUploadChunk,
@@ -2466,6 +2467,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'settings.update': SettingsUpdate,
   'settings.updatePRBotAuthorOverride': PRBotAuthorOverrideUpdate,
   'settings.updateTerminalQuickCommands': TerminalQuickCommandsUpdate,
+  'settings.workerRouteDraft': draftRequest,
+  'settings.workerRoutes': null,
   'sharedBots.phone.accept': SharedBotsPhoneAnswerParams,
   'sharedBots.phone.decline': SharedBotsPhoneAnswerParams,
   'sharedBots.phone.list': null,

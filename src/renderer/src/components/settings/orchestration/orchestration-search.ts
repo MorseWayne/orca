@@ -71,6 +71,10 @@ const getAllOrchestrationPaneSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.orchestration.search.741dfc03fa',
         'worker'
       ),
+      'worker routes',
+      'role routing',
+      'model ID',
+      'reasoning effort',
       ...translateSearchKeyword(
         'auto.components.settings.orchestration.search.21c28ccdf7',
         'coordinator'

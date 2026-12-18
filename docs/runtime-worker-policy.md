@@ -75,3 +75,73 @@ delivery. This cannot undo an in-flight turn or detect an unreported change.
 The nonpublishing CI workflow runs on pushes to dev/runtime-worker-policy
 and on manual dispatch for that same branch. GitHub requires the workflow
 to be available on the default branch to offer manual dispatch.
+
+## Paired desktop route editor (experimental)
+
+The Orchestration settings host picker targets a single standalone Linux orcad.
+The paired desktop can read the role table, validate changes and submit a
+30-minute draft. Only the separate administrator tool writes the policy.
+Pairing and settings-write do not confer administrator status. Never grant
+the Runtime or worker accounts access to that tool's privileged execution
+environment. The editor requires its own opt-in, off by default.
+
+### Prepare a dedicated test host
+
+* Use a non-root, native Linux standalone server and a dedicated group with
+  read-only access to the policy. Keep the admin account, trusted binaries,
+  environment and storage separate from agent and Runtime access.
+* An administrator must provision a root-owned /etc/orca directory, mode 0750,
+  and two regular root-owned files with the dedicated group and mode 0640.
+  Use /etc/orca/worker-policy.yaml for a valid v1 policy with 1–128 roles,
+  and /etc/orca/worker-policy.id for a unique 32-character lowercase hex ID
+  generated from 16 random bytes. Never clone this ID across hosts.
+  No symlinks, extra hard links, writable ancestors or untrusted ACLs.
+* In this server's trusted launch environment set ORCA_WORKER_ROUTE_EDITOR=enabled,
+  ORCA_WORKER_POLICY_FILE=/etc/orca/worker-policy.yaml and choose the existing
+  ORCA_WORKER_POLICY_MODE (audit or enforce). Restart the isolated test host.
+  No client-provided paths, implicit migration or policy creation. Other paths
+  remain usable by the original policy engine without this editor.
+* Select the saved Linux server in Settings → Orchestration. Check its identity.
+  Add, modify or remove roles. New roles use Chat. Review changes and confirm
+  submission. The UI lists requested selections. Capability checks during
+  Worker admission still apply. Disabled-required still refuses every provider.
+  Copy the complete JSON from the draft field to the administrator through an
+  approved channel. Do not paste it into a shell as code.
+
+### Independent Linux confirmation
+
+Build the standalone tool as an ordinary user from a reviewed, locked checkout.
+
+```sh
+pnpm exec esbuild src/main/runtime/orchestration/policy/route-admin.ts --bundle --platform=node --format=cjs --target=node24 --outfile=out/route-admin.cjs
+```
+
+The administrator verifies the build and places it and a trusted Node 24 runtime
+in administrator-controlled locations. Never execute a working tree or a
+worker-supplied binary with elevated privileges. Use a clean administrator
+environment, a private directory, and a bounded plain-text draft on stdin.
+For example, with the approved tool under /opt/orca-admin, first review and
+then separately approve the exact digest printed by the first invocation.
+
+```sh
+/opt/orca-admin/node /opt/orca-admin/route-admin.cjs < draft.json
+/opt/orca-admin/node /opt/orca-admin/route-admin.cjs --approve REVIEWED_SHA256 < draft.json
+```
+
+Verify the host ID, every old and new role, mode on the host, expected file
+version and change request independently. The device hash identifies the
+submitting pairing in server memory. Exported JSON is untrusted and unsigned.
+The digest binds the reviewed bytes, not the author's identity. Use the
+administrator tool as the sole writer during approval. Drain work before
+changes. The tool locks cooperating writers, checks the version again, uses a
+same-directory replacement and verifies the result. Back up manually first.
+Formatting can change and comments on replaced roles can be lost.
+After an interrupted write inspect the file and confirm no writer remains
+before handling any abandoned .worker-policy.lock directory.
+
+Use Read back from server. Applied means the policy file matches the draft.
+Check a fresh admission separately. Existing workers are unchanged.
+Pending indicators are per device and Runtime and disappear after expiry or
+server restart. Previously exported drafts remain reviewable until expiry
+or a version change. After a restart verify the table directly. A lost
+acknowledgement requires read-back before retrying.

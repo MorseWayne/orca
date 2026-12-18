@@ -1,3 +1,4 @@
+import { roleId, route } from '../../../../shared/rpc-contract/client-ui/worker-route-params'
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
@@ -7,13 +8,6 @@ import { checkAgentLaunchModelPreferences } from '../../../../shared/agent-launc
 import { OrchestrationError } from '../orchestration-error'
 
 const limit = z.number().int().positive()
-const roleId = z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/)
-const route = z.strictObject({
-  agent: z.enum(['codex', 'claude', 'dsh', 'antigravity']),
-  model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_./:@#+-]{0,255}$/),
-  effort: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/),
-  surface: z.enum(['chat', 'terminal'])
-})
 const schema = z.strictObject({
   version: z.literal(1),
   limits: z.strictObject({

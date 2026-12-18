@@ -1265,6 +1265,8 @@
     "settings.update",
     "settings.updatePRBotAuthorOverride",
     "settings.updateTerminalQuickCommands",
+    "settings.workerRouteDraft",
+    "settings.workerRoutes",
     "sharedBots.phone.accept",
     "sharedBots.phone.decline",
     "sharedBots.phone.list",
