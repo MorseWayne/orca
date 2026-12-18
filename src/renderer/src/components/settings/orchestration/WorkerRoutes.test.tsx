@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { WorkerRoutes } from './WorkerRoutes'
 
 const state = vi.hoisted(() => ({
@@ -257,4 +257,33 @@ it('requires verified workspace coverage and never selects a peer', async () => 
   await screen.findByText(/local workspace ownership unavailable/)
   expect(screen.queryByLabelText('Catalog workspace')).toBeNull()
   expect(state.rpc).toHaveBeenCalledTimes(2)
+})
+it('reads the same remote file through independent pairing IDs after a second desktop reconnects', async () => {
+  let remote = view
+  state.rpc.mockImplementation(async (target, method) => {
+    expect(target.kind).toBe('environment')
+    expect(method).toBe('settings.workerRoutes')
+    return remote
+  })
+  const a = render(pane('paired-on-client-a'))
+  const b = render(pane('paired-on-client-b'))
+  await screen.findAllByDisplayValue('build')
+  await waitFor(() => expect(screen.getAllByDisplayValue('build')).toHaveLength(2))
+  state.online = false
+  b.rerender(pane('paired-on-client-b'))
+  expect(screen.getAllByDisplayValue('build')).toHaveLength(1)
+  remote = { ...view, version: 'd'.repeat(64), rows: [{ ...row, role: 'approved' }] }
+  state.online = true
+  state.revision++
+  b.rerender(pane('paired-on-client-b'))
+  await screen.findByDisplayValue('approved')
+  fireEvent.click(within(a.container).getByText('Read back from server'))
+  await waitFor(() => expect(screen.getAllByDisplayValue('approved')).toHaveLength(2))
+  expect(state.rpc.mock.calls.map(([target]) => target.environmentId)).toEqual([
+    'paired-on-client-a',
+    'paired-on-client-b',
+    'paired-on-client-b',
+    'paired-on-client-a'
+  ])
+  expect(state.rpc.mock.calls[2][3].expectedEnvironmentPairingRevision).toBe(2)
 })

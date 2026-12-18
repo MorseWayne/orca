@@ -212,3 +212,35 @@ it.runIf(process.platform === 'linux')(
     }
   }
 )
+it.runIf(process.platform === 'linux')(
+  'shares one host file across two device drafts while preserving device isolation and version conflicts',
+  () => {
+    const f = setup('d')
+    const current = (device: string) =>
+      resolveRouteView(f.read(), 'enforce', device, 'shared-runtime')
+    const input = { ...f.input, runtimeId: 'shared-runtime' }
+    const one = resolveRouteView(f.state, 'enforce', 'device-1', 'shared-runtime', input)
+    const two = resolveRouteView(f.state, 'enforce', 'device-2', 'shared-runtime', {
+      ...input,
+      rows: [{ ...input.rows[0], role: 'different' }]
+    })
+    if (!one.pending || !two.pending) {
+      throw new Error('Expected two pending drafts')
+    }
+    expect(one.pending.digest).not.toBe(two.pending.digest)
+    expect(current('device-1').pending).toEqual(one.pending)
+    expect(current('device-2').pending).toEqual(two.pending)
+    expect(current('device-2').rows).toEqual(f.state.rows)
+    f.run(one.pending.document, one.pending.digest)
+    const a = current('device-1'),
+      b = current('device-2')
+    expect(a.pending?.state).toBe('applied')
+    expect(b.pending?.state).toBe('conflict')
+    expect(a.version).toEqual(b.version)
+    expect(a.rows).toEqual(input.rows)
+    expect(b.rows).toEqual(a.rows)
+    const stale = two.pending
+    expect(() => f.run(stale.document, stale.digest)).toThrow('stale policy')
+    expect(current('device-1').version).toEqual(a.version)
+  }
+)
