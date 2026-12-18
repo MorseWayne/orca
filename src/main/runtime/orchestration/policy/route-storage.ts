@@ -1,9 +1,9 @@
+import { withRouteDirectory, readRouteFile } from './route-files'
 import { createHash, randomUUID } from 'node:crypto'
 import {
   closeSync,
   constants,
   openSync,
-  readFileSync,
   writeFileSync,
   renameSync,
   unlinkSync,
@@ -31,6 +31,7 @@ const draft = z.strictObject({
   version: z.string().regex(/^[a-f0-9]{64}$/),
   device: z.string().regex(/^[a-f0-9]{64}$/),
   rows: roleRows,
+  scope: z.literal('host-and-yaml-only'),
   expires: z.number().int().positive()
 })
 export function secureDirectory(path: string, owner: number) {
@@ -40,29 +41,15 @@ export function secureDirectory(path: string, owner: number) {
   }
 }
 export function readRoutes(directory: string, owner: number) {
-  secureDirectory(directory, owner)
+  return withRouteDirectory(directory, owner, (root) => readPinned(root, owner))
+}
+function readPinned(directory: string, owner: number) {
   const path = join(directory, 'worker-policy.yaml')
-  const identity = join(directory, 'worker-policy.id')
-  for (const file of [path, identity]) {
-    const info = lstatSync(file)
-    if (
-      !info.isFile() ||
-      info.uid !== owner ||
-      info.nlink !== 1 ||
-      ((info.mode & 0o7777) !== 0o640 && (info.mode & 0o7777) !== 0o600) ||
-      info.size > 65536
-    ) {
-      throw new Error(
-        'Policy and identity must be administrator-owned regular files (0640 or 0600)'
-      )
-    }
-  }
-  const hostId = readFileSync(identity, 'utf8').trim()
+  const hostId = readRouteFile(directory, 'worker-policy.id', owner).source.trim()
   if (!/^[a-f0-9]{32}$/.test(hostId)) {
     throw new Error('Invalid policy host identity')
   }
-  const info = lstatSync(path, { bigint: true })
-  const source = readFileSync(path, 'utf8')
+  const { source, info } = readRouteFile(directory, 'worker-policy.yaml', owner)
   const policy = parseWorkerPolicy(source)
   const version = hash([hostId, info.ino, info.ctimeNs, policy.digest].join('/'))
   const rows = roleRows.parse(
@@ -122,6 +109,7 @@ export function propose(state: State, version: string, rows: RoleRow[], device: 
     draft.parse({
       hostId: state.hostId,
       version,
+      scope: 'host-and-yaml-only',
       device: hash(device),
       rows,
       expires
@@ -145,16 +133,37 @@ export function reviewLocal(directory: string, owner: number, document: string, 
   if (JSON.stringify(request) !== document) {
     throw new Error('Noncanonical draft')
   }
+  return withRouteDirectory(directory, owner, (root, dirFd) =>
+    approvePinned(root, dirFd, owner, document, request, approved)
+  )
+}
+function approvePinned(
+  directory: string,
+  dirFd: number,
+  owner: number,
+  document: string,
+  request: z.infer<typeof draft>,
+  approved?: string
+) {
   const lock = join(directory, '.worker-policy.lock')
   if (approved !== undefined) {
-    mkdirSync(lock, { mode: 0o700 })
+    try {
+      mkdirSync(lock, { mode: 0o700 })
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+        throw new Error(
+          'Policy locked. Check for a running writer or an abandoned .worker-policy.lock before retrying.'
+        )
+      }
+      throw error
+    }
   }
   try {
-    const state = readRoutes(directory, owner)
+    const state = readPinned(directory, owner)
     if (
       request.hostId !== state.hostId ||
       request.version !== state.version ||
-      request.expires < Date.now()
+      request.expires <= Date.now()
     ) {
       throw new Error('Wrong host, stale policy or expired draft')
     }
@@ -164,6 +173,9 @@ export function reviewLocal(directory: string, owner: number, document: string, 
     const source = replaceRows(state, request.rows)
     const digest = hash(document)
     const summary = {
+      scope: request.scope,
+      version: request.version,
+      notice: 'Runtime and mode are not bound. Verify current mode and service separately.',
       expires: new Date(request.expires).toISOString(),
       digest,
       hostId: state.hostId,
@@ -194,18 +206,16 @@ export function reviewLocal(directory: string, owner: number, document: string, 
       } finally {
         closeSync(fd)
       }
-      if (readRoutes(directory, owner).version !== state.version) {
+      if (readPinned(directory, owner).version !== state.version) {
         throw new Error('Policy changed')
+      }
+      if (request.expires <= Date.now()) {
+        throw new Error('Draft expired before replacement')
       }
       renameSync(tmp, state.path)
       installed = true
-      const d = openSync(directory, constants.O_RDONLY | constants.O_DIRECTORY)
-      try {
-        fsyncSync(d)
-      } finally {
-        closeSync(d)
-      }
-      if (readRoutes(directory, owner).source !== source) {
+      fsyncSync(dirFd)
+      if (readPinned(directory, owner).source !== source) {
         throw new Error('Read-back mismatch')
       }
       return { ...summary, applied: true }

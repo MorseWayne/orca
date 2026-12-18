@@ -1,3 +1,5 @@
+import { readBounded, withRouteDirectory } from './route-files'
+import { openSync, closeSync, readdirSync, renameSync } from 'node:fs'
 import {
   mkdtempSync,
   writeFileSync,
@@ -45,7 +47,7 @@ function setup(identity = 'a') {
   return { owner, dir, file, read, state, input, run, proposal }
 }
 it.runIf(process.platform === 'linux')(
-  'requires the upstream paired desktop identity, never an agent or anonymous caller',
+  'allows eligible paired declarations to stage without conferring administrative authority',
   () => {
     expect(() => routeDevice({})).toThrow()
     const ctx = {
@@ -127,7 +129,7 @@ it.runIf(process.platform === 'linux')(
     expect(() => b.run(p.document, p.digest)).toThrow()
     expect(readFileSync(b.file, 'utf8')).toBe(config)
     mkdirSync(join(b.dir, '.worker-policy.lock'))
-    expect(() => b.run(b.proposal.document, b.proposal.digest)).toThrow()
+    expect(() => b.run(b.proposal.document, b.proposal.digest)).toThrow('Policy locked')
     vi.useFakeTimers()
     vi.advanceTimersByTime(1801000)
     expect(() => a.run(p.document, p.digest)).toThrow()
@@ -153,5 +155,60 @@ it.runIf(process.platform === 'linux')(
     const p = propose(state, state.version, f.input.rows, 'client')
     f.run(p.document, p.digest)
     expect(lstatSync(f.file).mode & 0o777).toBe(0o600)
+  }
+)
+
+it.runIf(process.platform === 'linux')(
+  'rejects unsafe directories before locking, caps input and checks the opened file',
+  () => {
+    const f = setup()
+    const p = f.proposal
+    chmodSync(f.dir, 0o777)
+    expect(() => f.run(p.document, p.digest)).toThrow('Unsafe policy directory')
+    expect(readdirSync(f.dir)).toHaveLength(2)
+    chmodSync(f.dir, 0o700)
+    const other = setup('b')
+    const link = join(other.dir, 'link')
+    symlinkSync(f.dir, link)
+    expect(() => reviewLocal(link, f.owner, p.document, p.digest)).toThrow()
+    expect(() => reviewLocal(f.dir, f.owner + 1, p.document, p.digest)).toThrow(
+      'Unsafe policy directory'
+    )
+    const fd = openSync(f.file, 'r')
+    try {
+      expect(() => readBounded(fd, 8)).toThrow('byte limit')
+    } finally {
+      closeSync(fd)
+    }
+    writeFileSync(f.file, 'x'.repeat(65537))
+    expect(f.read).toThrow()
+  }
+)
+it.runIf(process.platform === 'linux')('pins the directory across pathname replacement', () => {
+  const f = setup()
+  const moved = join(f.dir, 'original')
+  const other = setup('b')
+  withRouteDirectory(other.dir, other.owner, (root) => {
+    renameSync(other.dir, moved)
+    mkdirSync(other.dir)
+    expect(readFileSync(join(root, 'worker-policy.yaml'), 'utf8')).toBe(config)
+    expect(readdirSync(other.dir)).toHaveLength(0)
+  })
+})
+it.runIf(process.platform === 'linux')(
+  'requires the explicit host and YAML scope on preview and apply',
+  () => {
+    const f = setup()
+    const doc = JSON.parse(f.proposal.document)
+    expect(f.run(f.proposal.document).scope).toBe('host-and-yaml-only')
+    for (const patch of [
+      { scope: 'runtime' },
+      { mode: 'enforce' },
+      { expires: Date.now() + 3600000 }
+    ]) {
+      const altered = JSON.stringify({ ...doc, ...patch })
+      expect(() => f.run(altered)).toThrow()
+      expect(() => f.run(altered, f.proposal.digest)).toThrow()
+    }
   }
 )

@@ -35,7 +35,7 @@ export function routeDevice(
     !isPersonCaller(ctx)
   ) {
     throw new InvalidArgumentError(
-      'Use a paired desktop window. Linux administrator approval is required to apply.'
+      'A paired Runtime device declaring the required UI capability can stage a draft. Only a local Linux administrator can apply it.'
     )
   }
   return ctx.caller.deviceId
@@ -56,7 +56,7 @@ export function resolveRouteView(
     const proposal = propose(state, input.version, input.rows, device)
     if (input.submit) {
       for (const [id, draft] of drafts) {
-        if (draft.expires < Date.now()) {
+        if (draft.expires <= Date.now()) {
           drafts.delete(id)
         }
       }
@@ -72,7 +72,7 @@ export function resolveRouteView(
     const { document, digest, expected } = item
     const applied = state.policy.digest === expected
     const request = JSON.parse(document)
-    if (request.expires < Date.now()) {
+    if (request.expires <= Date.now()) {
       drafts.delete(key)
     } else {
       pending = {

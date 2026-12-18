@@ -56,7 +56,7 @@ Claude and Antigravity require an exact recent model and effort listing and
 matching session options. This verifies host selection, not provider-side
 inference. Do not treat these limits as process, account or credential
 isolation. Manual shells, unrelated chats, other profiles and remote runtimes
-are outside the boundary. No UI is added.
+are outside the boundary. The optional role editor is described below.
 
 ## Active worker changes and recovery
 
@@ -79,8 +79,10 @@ to be available on the default branch to offer manual dispatch.
 ## Paired desktop route editor (experimental)
 
 The Orchestration settings host picker targets a single standalone Linux orcad.
-The paired desktop can read the role table, validate changes and submit a
-30-minute draft. Only the separate administrator tool writes the policy.
+An authenticated paired Runtime device declaring the eligible UI capability
+can read the table, validate changes and stage a 30-minute draft, subject
+to the original caller checks. This declaration proves neither a desktop
+nor a human. No RPC applies the draft. Only the separate administrator tool writes the policy.
 Pairing and settings-write do not confer administrator status. Never grant
 the Runtime or worker accounts access to that tool's privileged execution
 environment. The editor requires its own opt-in, off by default.
@@ -102,6 +104,14 @@ environment. The editor requires its own opt-in, off by default.
   No client-provided paths, implicit migration or policy creation. Other paths
   remain usable by the original policy engine without this editor.
 * Select the saved Linux server in Settings → Orchestration. Check its identity.
+  Use Browse server workspaces, choose a server-local workspace, then
+  list the selected agent's models. The same preflight as the workspace CLI
+  checks the host, path and installed agent before consulting its account.
+  This may start a provider listing on that server. The picker never requests
+  a local client catalog. Missing or stale data allows explicit unverified
+  manual input. Unlisted IDs and effort values remain unchanged until edited.
+  This workspace supplies suggestions for a host-wide rule. It does not
+  constrain the rule to that workspace. Check each actual launch separately.
   Add, modify or remove roles. New roles use Chat. Review changes and confirm
   submission. The UI lists requested selections. Capability checks during
   Worker admission still apply. Disabled-required still refuses every provider.
@@ -109,6 +119,17 @@ environment. The editor requires its own opt-in, off by default.
   approved channel. Do not paste it into a shell as code.
 
 ### Independent Linux confirmation
+
+This experimental administrator path has only been exercised with fixture
+ownership. It requires Linux procfs and trusted root-owned ancestors. A
+validated open directory holds the lock and all file operations. The tool
+accepts at most 131072 draft bytes plus a newline. Review and approval
+both require the explicit host-and-yaml-only scope and validate expiry.
+Re-export older drafts. Neither Runtime ID nor audit/enforce mode is bound.
+Restarting the service or changing mode does not cancel an exported draft
+with unchanged host identity and file version. Verify the active service,
+current mode and change window separately before approving. The unsigned
+expiry limits the reviewed document, not the age or origin of a proposal.
 
 Build the standalone tool as an ordinary user from a reviewed, locked checkout.
 
@@ -129,8 +150,8 @@ then separately approve the exact digest printed by the first invocation.
 ```
 
 Verify the host ID, every old and new role, mode on the host, expected file
-version and change request independently. The device hash identifies the
-submitting pairing in server memory. Exported JSON is untrusted and unsigned.
+version and change request independently. The server scopes its in-memory receipt to the submitting pairing.
+The exported device hash is an untrusted claim. Exported JSON is untrusted and unsigned.
 The digest binds the reviewed bytes, not the author's identity. Use the
 administrator tool as the sole writer during approval. Drain work before
 changes. The tool locks cooperating writers, checks the version again, uses a
@@ -143,5 +164,7 @@ Use Read back from server. Applied means the policy file matches the draft.
 Check a fresh admission separately. Existing workers are unchanged.
 Pending indicators are per device and Runtime and disappear after expiry or
 server restart. Previously exported drafts remain reviewable until expiry
-or a version change. After a restart verify the table directly. A lost
+or a version change. After a restart verify the table directly. Use a new Run after approval.
+Restart for changes to launch environment or mode. Verify a fresh admission
+before relying on any change. A lost
 acknowledgement requires read-back before retrying.

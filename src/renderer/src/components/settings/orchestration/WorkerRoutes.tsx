@@ -1,3 +1,8 @@
+import {
+  hostModelCatalogGeneration,
+  subscribeHostModelCatalogForgotten
+} from '@/runtime/native-chat/model-catalogs/host-model-catalog-snapshots'
+import { RouteWorkspace, RouteModelFields } from './WorkerRouteCatalog'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Input } from '../../ui/input'
 import { Button } from '../../ui/button'
@@ -73,15 +78,20 @@ function warning(row: RoleRow, view: RouteView) {
 }
 
 export function RouteEditor({ id, revision }: { id: string; revision: number }) {
+  const generation = useSyncExternalStore(subscribeHostModelCatalogForgotten, () =>
+    hostModelCatalogGeneration({ kind: 'environment', environmentId: id })
+  )
   const [view, setView] = useState<RouteView>()
   const [rows, setRows] = useState<RoleRow[]>([])
   const [message, setMessage] = useState('')
+  const [workspace, setWorkspace] = useState('')
   const [review, setReview] = useState(false)
   const [busy, setBusy] = useState(true)
   const [retry, setRetry] = useState(0)
   useEffect(() => {
     let live = true
     setBusy(true)
+    setWorkspace('')
     setView(undefined)
     setReview(false)
     setMessage('')
@@ -194,7 +204,8 @@ export function RouteEditor({ id, revision }: { id: string; revision: number }) 
         <>
           <p className="break-all text-xs text-muted-foreground">
             Runtime {view.runtimeId} · file {view.version.slice(0, 12)}. Server validation checks
-            configuration only. Existing workers are unchanged.
+            configuration only. Use a new Run after approval. Restart the service for launch
+            environment or mode changes. Existing workers are unchanged.
           </p>
           {view.pending && (
             <div className="space-y-1 rounded-md bg-muted p-3" role="status">
@@ -221,6 +232,10 @@ export function RouteEditor({ id, revision }: { id: string; revision: number }) 
             </div>
           )}
           <fieldset disabled={busy || review} className="space-y-3">
+            <RouteWorkspace
+              server={{ id, revision, runtimeId: view.runtimeId }}
+              select={setWorkspace}
+            />
             {rows.map((row, i) => (
               <div key={i} className="space-y-1 border-b pb-3">
                 <div className="grid grid-cols-2 items-end gap-2">
@@ -240,17 +255,13 @@ export function RouteEditor({ id, revision }: { id: string; revision: number }) 
                       ))}
                     </select>
                   </label>
-                  <label>
-                    Model ID
-                    <Input value={row.model} onChange={(e) => edit(i, { model: e.target.value })} />
-                  </label>
-                  <label>
-                    Reasoning effort
-                    <Input
-                      value={row.effort}
-                      onChange={(e) => edit(i, { effort: e.target.value })}
-                    />
-                  </label>
+                  <RouteModelFields
+                    key={JSON.stringify([row.agent, workspace, view.runtimeId, generation])}
+                    row={row}
+                    workspace={workspace}
+                    server={{ id, revision, runtimeId: view.runtimeId }}
+                    edit={(patch) => edit(i, patch)}
+                  />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <p className="break-all text-xs">
@@ -292,7 +303,8 @@ export function RouteEditor({ id, revision }: { id: string; revision: number }) 
               ))}
               <p>
                 Submitting replaces this device’s pending view. Only a Linux administrator can apply
-                the file. Earlier exported drafts remain valid until expiry or a version change.
+                the file. Drafts cover this host and YAML version only. Restarting or switching
+                modes does not cancel them. Check the mode before approval within 30 minutes.
               </p>
               <Button size="sm" disabled={busy} onClick={() => void validate(true)}>
                 Confirm and submit draft
