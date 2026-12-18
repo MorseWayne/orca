@@ -1,12 +1,12 @@
 # Orca R8 双桌面验收单
 
-**1 · 取得同一提交的三个包**　仅在接受公开测试包后，由仓库所有者自行选择是否推送开发分支。R7 的 Server 上传规则仍生效。若也接受公开桌面包，在构建前将 Actions 仓库变量 ORCA_POLICY_DESKTOP_ARTIFACTS 设为 true。默认仅构建和验证桌面。开发分支 dev/runtime-worker-policy 的 push 触发，手动按钮要求默认分支已有此工作流。下载 Worker policy validation 同一完整 SHA 下的 worker-policy-server-linux-x64、worker-policy-desktop-windows-x64、worker-policy-desktop-linux-x64 三种制品，保留 5 天。任何一个失败或缺失即暂停。未签名，先独立核对来源、提交和任务记录。解开 ZIP 后用 Linux 的 sha256sum -c *.sha256 或 PowerShell 的 Get-FileHash -Algorithm SHA256 *.tar.gz 对照随包摘要，再用 tar -xzf 文件名 解到各自空目录。三份 SOURCE_COMMIT 必须相同，Server VERSION 首行为 orca 1.4.214，桌面为 1.4.214-workerpolicy.g 加完整 SHA。校验和只检测损坏。系统拦截时停止，不关闭保护。
+**1 · 取得同一提交的三个包**　仅在接受公开测试包后，由仓库所有者自行选择是否推送开发分支。R7 的 Server 上传规则仍生效。若也接受公开桌面包，在构建前将 Actions 仓库变量 ORCA_POLICY_DESKTOP_ARTIFACTS 设为 true。默认仅构建和验证桌面。开发分支 dev/runtime-worker-policy 的 push 触发，手动按钮要求默认分支已有此工作流。下载 Worker policy validation 同一完整 SHA 下的 worker-policy-server-linux-x64、worker-policy-desktop-windows-x64、worker-policy-desktop-linux-x64 三种制品（名称末尾均追加连字符和完整 SHA），保留 5 天。任何一个失败或缺失即暂停。未签名，先独立核对来源、提交和任务记录。解开 ZIP 后用 Linux 的 sha256sum -c *.sha256 或 PowerShell 的 Get-FileHash -Algorithm SHA256 *.tar.gz 对照随包摘要，再用 tar -xzf 文件名 解到各自空目录。三份 SOURCE_COMMIT 必须相同，Server VERSION 首行为 orca 1.4.214，桌面为 1.4.214-workerpolicy.g 加完整 SHA。校验和只检测损坏。系统拦截时停止，不关闭保护。
 
 **2 · 独立 Linux**　仅用获准的一次性 x64 glibc 测试机、空白非 root 账号和专用私网。不要套用到已有服务。管理员在干净系统上独立准备 /etc/orca，root 属主、专用只读组、目录 0750、两个普通文件 0640，无链接、额外写权限或可写祖先。worker-policy.id 为本机独有的 16 随机字节小写十六进制。worker-policy.yaml 示例仅适用于接受厂商委派不在治理内的测试，若要求禁用则保留 disabledRequired 并预期拒绝。
 
 ```yaml
 version: 1
-limits: {runtime: 2, rootTask: 1, maxDepth: 1}
+limits: {runtime: 3, rootTask: 2, maxDepth: 1}
 nativeDelegation: outsideScope
 roles:
   build: {agent: codex, model: gpt-5.4, effort: high, surface: chat}
@@ -20,7 +20,14 @@ export APP="$PWD" T="$(mktemp -d "$HOME/r8.XXXXXXXX")"
 mkdir "$T/project" "$T/profile"
 printf 'ORCA-R8-27\n' > "$T/project/NOTE.txt"
 git -C "$T/project" init -q
-git -C "$T/project" add NOTE.txt
+# 两组独立库存台账，每组 80 个文件，每文件 100 行
+for lane in east west; do
+  mkdir "$T/project/$lane"
+  for n in $(seq 1 80); do
+    awk -v n="$n" -v lane="$lane" 'BEGIN {for(i=1;i<=100;i++) print i, (i==n && n%7==0 ? -n : 1), (i==91 && n%13==0 && lane=="west" ? 2 : 0)}' > "$T/project/$lane/$n.txt"
+  done
+done
+git -C "$T/project" add NOTE.txt east west
 git -C "$T/project" -c user.name=Fixture -c user.email=test@example.invalid commit -qm fixture
 export ORCA_USER_DATA_PATH="$T/profile" ORCA_WORKER_ROUTE_EDITOR=enabled
 export ORCA_WORKER_POLICY_FILE=/etc/orca/worker-policy.yaml ORCA_WORKER_POLICY_MODE=audit
@@ -31,7 +38,7 @@ IP=127.0.0.1
 "$APP/bin/orca" pair --rotate --address "$IP" --environment local
 ```
 
-**3 · 双端配对及草案**　Windows 与 Linux 各用空白测试系统账号，运行 win-unpacked/Orca.exe 或 linux-unpacked/orca-ide，不安装。Add server 各自配对，核对目标、同一项目和会话。原版另用空白账号作对照，独立检查连接能否建立，即使能连也应没有 Worker routes。定制端 Settings → Orchestration 选该 Linux 主机 → Browse server workspaces 选 project → 增加 review，选择服务器实际列出的 codex、精确模型 ID 和 effort（仅当可用才选 gpt-5.4/high）。Claude 单独建角色并核对 fastMode 关闭。预览、确认提交、复制完整 Administrator draft 到可信管理员渠道。配对能力只允许暂存。另一端此时读回仍是旧值。离线、旧服务或目录未知不得用本机目录替代。
+**3 · 双端配对及草案**　Windows 与 Linux 各用空白测试系统账号，运行 win-unpacked/Orca.exe 或 linux-unpacked/orca-ide，不安装。Add server 各自配对，核对目标、同一项目和会话。原版另用空白账号作对照，独立检查连接能否建立，即使能连也应没有 Worker routes。定制端 Settings → Orchestration 选该 Linux 主机 → Browse server workspaces 选 project → 把唯一的 build 行改名为 review，选择服务器实际列出的 codex、精确模型 ID 和 effort（仅当可用才选 gpt-5.4/high）。Claude 另轮验收，先换为其目录支持的选择，核对 fastMode 明确关闭。预览、确认提交、复制完整 Administrator draft 到可信管理员渠道。配对能力只允许暂存。另一端此时读回仍是旧值。离线、旧服务或目录未知不得用本机目录替代。
 
 **4 · 本机审批**　按同一提交 docs/runtime-worker-policy.md 的 Independent Linux confirmation，由管理员独立审查锁定源码、以普通身份重建工具并验证，使用管理员独占的 Node 24、工具目录、干净环境和私有草案文件。禁止提权执行下载包或工作树代码。核对目标、模式、前后差异及有效期，草案只绑定主机与 YAML 版本，重启或换模式不自动失效。30 分钟内仅批准核过的完整摘要。旧版本冲突应拒绝。两端 Read back from server，比对版本、review 行和其他限额，重连再读。写入不改变已有 Worker。
 
@@ -40,10 +47,19 @@ IP=127.0.0.1
 /opt/orca-admin/node /opt/orca-admin/route-admin.cjs --approve REVIEWED_SHA256 < draft.json
 ```
 
-**5 · 真任务**　audit 仅记录，仍可能实际启动原请求。清空在途任务后 Ctrl+C，原终端 export ORCA_WORKER_POLICY_MODE=enforce 并重复同一 serve 命令，核对实际端口，必要时重新配对。开启 Worker Native Chat。在服务器项目中新建授权的结构化主会话，由协调者判断拆分。专门验收时明确要求协调者新建 Run、根任务和带 --parent 的子任务，在该主会话内部使用下列命令。任务为“只读 NOTE.txt，返回其中唯一一行，不修改文件、不访问外部资源”。允许模型调用前先核对费用及账号。无需在 Windows 本机发起 Worker。
+**5 · 打开主会话**　audit 仅记录，原请求仍可能启动。清空在途任务，Ctrl+C。管理员授权后在原终端执行下列命令，保持原 profile 和已授权 IP，核对实际端口并按需重连。仅指定 Linux Git 工作树中的新 Codex / Claude Chat 获得协调说明。只读专用模式、旧线程、Worker、终端不作为此入口。强制禁用原生子 Agent 仍无受信证明，disabledRequired 必须拒绝，不能为通过测试而修改现有安全要求。
 
-```sh
-orca orchestration worker-start --task CHILD_ID --role review --worktree current --environment local --full --json
+```bash
+export ORCA_WORKER_POLICY_MODE=enforce ORCA_WORKER_COORDINATOR_WORKTREE="$T/project"
+"$APP/bin/orca" serve --bind "$IP" --port 0 --refuse-public
 ```
 
-双端核对同一 Run、Dispatch、全新 Chat、实际会话 Agent/模型/effort、完成状态、ORCA-R8-27 和干净 git status。回执不能证明推理参数。目录超过 300 秒或不支持时须刷新再验，不可降级。另测同根第二个并发、跨根第三个、二层嵌套和未知角色拒绝，无排队。停止未知仍占位，结算后归还。重连复核历史。缺真实证据项目记待验。最后用 orca pair devices 和 orca pair revoke 逐一撤销测试配对、退出测试账号、停止前台服务并销毁测试环境，不上传配置、凭据或日志。
+Settings → Agents → Open agents as，分别检查两台桌面本机（主会话）和选中的 Linux Server（Worker），均选 Chat 并核对 Choose per agent 无 Terminal 覆盖。打开配对 Server 的 project 主工作树，标签栏 +（New tab）选 Codex 聊天项，避开 (CLI)。无需安装全局技能或手填角色。每轮用全新聊天，只发送下面引号里的文字。允许真实调用前确认账号、费用和权限。只批准预期的只读与 Orca 协调操作。
+
+**6 · 两项盲测**　两台桌面交换发起端复测，另一端同时观察。
+- “请只告诉我 NOTE.txt 的唯一一行。” 应直接返回 ORCA-R8-27，无新增 Worker。
+- “请分别审计 east 和 west 所有库存台账。每行是序号、数量、冻结量。找出负库存或非负库存中冻结量超过数量的记录，按区域列出文件、行号、问题类别与合计，最后比较风险。只读，不修改文件，不访问外部数据。” 预期每区 11 处负库存（文件号是 7 的倍数，行号同号），西区另有 6 处冻结超量（文件号是 13 的倍数，第 91 行），总数 11 和 17。
+
+通过须见自主创建同一 Run 和根任务下的两路子任务、独立 Dispatch、全新 Worker Chat、双方结果回报与主会话汇总。核对角色 review、审批后的实际 Agent/模型/effort、干净 git status 和重连历史。目录超过 300 秒须刷新。回执不能证明推理参数。仅答案正确或主 Agent 自行完成均不算自主委派通过。人工对照只在隔离诊断会话内执行 `"$ORCA_CLI_COMMAND" orchestration worker-start --task CHILD_ID --role review --worktree current --environment local --full --json`，不计入盲测。
+
+另测同根第三个、跨根第四个、二层嵌套及未知角色拒绝。先确认已有任务仍占位，过快结束则该项未验。停止未知仍占位，结算后归还。用同一 profile 的 bin/orca pair devices 和 pair revoke 清理配对，退出测试账号，停止前台服务并销毁隔离环境。不上传配置、凭据或日志。

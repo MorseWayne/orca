@@ -28,11 +28,11 @@ pack() {
   done
   test -s "$install/orcad/out/mobile-web/manifest.json"
   test -s "$install/orcad/out/mobile-web/index.html"
-  for marker in ORCA_WORKER_POLICY_MODE settings.workerRoutes; do
+  for marker in ORCA_WORKER_POLICY_MODE ORCA_WORKER_COORDINATOR_WORKTREE settings.workerRoutes; do
     grep -aFq "$marker" "$install/orcad/orcad-server.js" || { echo "Missing $marker" >&2; exit 1; }
   done
   mkdir "$install/policy"
-  cp docs/runtime-worker-policy.md docs/linux-server.zh.md "$install/policy/"
+  cp docs/worker-policy-acceptance.zh.md docs/runtime-worker-policy.md docs/linux-server.zh.md "$install/policy/"
   git rev-parse HEAD > "$install/SOURCE_COMMIT"
   node --input-type=commonjs - "$work/check.cjs" "$install/policy" <<'NODE'
 const fs = require('node:fs')

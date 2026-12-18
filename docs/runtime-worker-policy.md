@@ -23,7 +23,18 @@ The file is checked again at reservation. Changing a file does not revoke
 an already admitted assignment. To roll back, settle work and restart
 with the mode off. No database migration is required.
 
-Tell the coordinator which roles it may request and that managed mode is on.
+For a disposable non-root Linux standalone server, set
+`ORCA_WORKER_COORDINATOR_WORKTREE` to the exact absolute launch directory of
+one native Git worktree in the server environment before starting it.
+This opt-in needs enforce mode, the protected /etc/orca files described below,
+the server CLI and an eligible Codex or Claude Chat role. In fresh ordinary
+Codex and Claude chats in that worktree, Orca supplies role names and the
+managed decision procedure through the provider's launch instructions.
+No new capability is granted. Treat the instructions as guidance only.
+Use a fresh chat after changes. Never treat an existing thread as refreshed.
+See worker-policy-acceptance.zh.md for the natural-language tests.
+
+For a separate manual diagnostic only, tell the coordinator the allowed roles.
 Use an authorized local Codex or Claude structured chat. Enable Native Chat
 for the worker and select an existing local workspace. Create one root task
 and child tasks with --parent. Use the session's Orca CLI, for example

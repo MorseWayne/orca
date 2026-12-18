@@ -98,6 +98,18 @@ async function smoke() {
       ],
       { env: { ...env, ORCA_USER_DATA_PATH: join(temp, 'cli-profile') }, timeout: 150000 }
     )
+    const guide = execFileSync(
+      join(dir, 'resources', 'bin', win ? 'orca.exe' : 'orca-ide'),
+      ['skills', 'get', 'orchestration'],
+      {
+        cwd: temp,
+        env: { ...env, ORCA_USER_DATA_PATH: join(temp, 'cli-profile') },
+        encoding: 'utf8',
+        timeout: 30000
+      }
+    )
+    assert.match(guide, /Managed Worker policy/)
+    assert.match(guide, /--role <approved_role>/)
     const desktop = await _electron.launch({
       executablePath: join(dir, win ? 'Orca.exe' : 'orca-ide'),
       cwd: temp,
@@ -117,6 +129,7 @@ async function smoke() {
       assert.equal(resolve(meta.profile), resolve(profile))
       const window = await desktop.firstWindow({ timeout: 45000 })
       await window.locator('#root > *').first().waitFor({ state: 'attached', timeout: 45000 })
+      await window.locator('#root button:visible').first().waitFor({ timeout: 45000 })
       console.log('Verified extracted desktop, CLI and renderer startup', version)
     } finally {
       await desktop.close()

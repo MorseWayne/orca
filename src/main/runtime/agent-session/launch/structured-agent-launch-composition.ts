@@ -204,19 +204,21 @@ async function composedPart<L>(
       readOnly ? null : ((await sources.prepareVisuals?.(record.sessionId)) ?? null)
     ),
     // A launch asks once; the section is the first call's.
-    instructions: (() => {
-      let read: Promise<string | null> | null = null
-      return (linkedSkills: string | null = null) =>
-        (read ??= (async () =>
-          sources.resolveInstructions
-            ? sources.resolveInstructions(
-                record,
-                await launchDirectory(),
-                linkedSkills,
-                definition.instructionsEachStart
-              )
-            : linkedSkills)())
-    })(),
+    instructions: once(async (linkedSkills: string | null = null) => {
+      const base = sources.resolveInstructions
+        ? await sources.resolveInstructions(
+            record,
+            await launchDirectory(),
+            linkedSkills,
+            definition.instructionsEachStart
+          )
+        : linkedSkills
+      if (read || readOnly || start?.passive || !process.env.ORCA_WORKER_COORDINATOR_WORKTREE) {
+        return base
+      }
+      const { coordinatorInstructions } = await import('../../orchestration/policy/coordinator')
+      return coordinatorInstructions(record, await launchDirectory(), base)
+    }),
     // A read-only session gets none: Look around keeps every tool off.
     toolServers: once(async (relays: boolean = false) => {
       const cwd = await launchDirectory()
