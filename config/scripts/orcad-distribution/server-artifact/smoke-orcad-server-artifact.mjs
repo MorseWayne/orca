@@ -31,7 +31,8 @@ const projectRoot = join(work, 'project')
 const serverProfile = join(work, 'server-profile')
 const clientProfile = join(work, 'client-profile')
 // Linux names the CLI orca-ide, like the desktop package.
-const orca = join(install, 'bin', 'orca-ide')
+const workerPolicy = argv.includes('--worker-policy')
+const orca = join(install, 'bin', workerPolicy ? 'orca' : 'orca-ide')
 
 try {
   verifyChecksum()
@@ -41,6 +42,20 @@ try {
   execFileSync('tar', ['-xzf', archive, '-C', install, '--strip-components=1'], {
     stdio: 'inherit'
   })
+  if (workerPolicy) {
+    const sample = join(install, 'policy', 'worker-policy.example.yaml')
+    assert(existsSync(sample), 'missing policy example')
+    assert(
+      readFileSync(join(install, 'orcad', '.server-target'), 'utf8').trim() === 'linux-x64-glibc',
+      'unexpected server target'
+    )
+    if (process.env.GITHUB_SHA) {
+      assert(
+        readFileSync(join(install, 'SOURCE_COMMIT'), 'utf8').trim() === process.env.GITHUB_SHA,
+        'unexpected commit'
+      )
+    }
+  }
   const version = run([orca, '--version'], serverProfile)
   assert(version.status === 0, `orca --version failed:\n${version.stderr}`)
   console.log(`installed ${version.stdout.trim()}`)
@@ -67,7 +82,16 @@ try {
 
   const started = Date.now()
   const serve = run(
-    [orca, 'serve', '--recipe-json', '--project-root', projectRoot, '--port', '0'],
+    [
+      orca,
+      'serve',
+      '--recipe-json',
+      '--project-root',
+      projectRoot,
+      '--port',
+      '0',
+      ...(workerPolicy ? ['--bind', '127.0.0.1', '--refuse-public'] : [])
+    ],
     serverProfile,
     { timeout: 120_000 }
   )
@@ -159,6 +183,10 @@ function run(command, profile, { timeout = 30_000 } = {}) {
   const fd = openSync(log, 'a')
   try {
     const env = { ...process.env, ORCA_USER_DATA_PATH: profile, ORCA_BACKGROUND_LAUNCH: '1' }
+    if (workerPolicy && profile === serverProfile) {
+      env.ORCA_WORKER_POLICY_MODE = 'audit'
+      env.ORCA_WORKER_POLICY_FILE = join(install, 'policy', 'worker-policy.example.yaml')
+    }
     delete env.ORCA_TERMINAL_HOST_BIN
     delete env.ORCA_USE_RUST_PTY_HOST
     const result = spawnSync(program, args, {

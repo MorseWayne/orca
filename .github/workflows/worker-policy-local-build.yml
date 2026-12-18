@@ -33,3 +33,35 @@ jobs:
       - run: pnpm test src/main/runtime/orchestration/policy WorkerRoutes.test.tsx lazy-rpc-method-registry.test.ts worker-model-option-seed.test.ts worker-retry-launch-handler.test.ts remote-owned-route.test.ts federation-attach-agent-check.test.ts --maxWorkers=2
       - run: pnpm run build:cli
       - run: pnpm run build:electron-vite
+
+  linux-server:
+    if: github.ref == 'refs/heads/dev/runtime-worker-policy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_ORCAD_STANDALONE_BUN: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+      - uses: ./.github/actions/build-mobile-web-bundle
+      - name: Prepare the upstream terminal host toolchain
+        run: rustup target add x86_64-unknown-linux-musl
+      - run: pnpm build:orcad-template --targets linux-x64-glibc
+      - name: Assemble the headless policy build
+        run: bash config/scripts/orcad-distribution/server-artifact/worker-policy-server.sh pack
+      - name: Extract, start on loopback, pair and create a terminal
+        timeout-minutes: 10
+        run: bash config/scripts/orcad-distribution/server-artifact/worker-policy-server.sh smoke
+      - uses: actions/upload-artifact@v7
+        with:
+          name: worker-policy-server-linux-x64-${{ github.sha }}
+          path: |
+            out/worker-policy-server/orca-server-linux-x64.tar.gz
+            out/worker-policy-server/orca-server-linux-x64.tar.gz.sha256
+            out/worker-policy-server/linux-server.zh.md
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
