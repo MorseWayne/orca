@@ -1,5 +1,17 @@
+import { createQueuedMessageTestRig } from '../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import { sendStructuredWorkerPreamble } from '../../rpc/methods/orchestration/structured-workers/orchestration-structured-worker-session'
+import { settleRestartCutStart } from '../workers/turn-stops/awaiting-worker-start-report'
+import { formatOrcaSessionAddress } from '../../../../shared/agent-session/identity/orca-session-address'
+import { workerSelectionRefusal } from '../../../native-chat/agent-session-wire/options/worker-selection-lock'
 import { testOrcaSessionId } from '../../../../shared/agent-session/identity/orca-session-address-test-fixture'
-import { verifyWorkerAcquisition } from './acquisition'
+import {
+  activeSelection,
+  reconcileUnboundWorker,
+  checkBrief,
+  observeSelection,
+  markWorkerChat,
+  verifyWorkerAcquisition
+} from './acquisition'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -61,9 +73,151 @@ function start(taskId: string, requestId = taskId, connection = db) {
   })
 }
 describe('transactional worker policy', () => {
+  it('fences a crash after persistent chat creation before ownership binding', async () => {
+    const initial = start(task())
+    const session = testOrcaSessionId('7d2e4a1b-9c3f-4e8a-8b12-3f4a5b6c7d8e')
+    markWorkerChat(db, initial.dispatch.id, session)
+    const record = {
+      provider: 'codex',
+      options: { model: 'gpt-5.4', effort: 'high' },
+      providerHandleChain: []
+    }
+    expect(() => verifyWorkerAcquisition(db, session, 'test', record)).toThrow(
+      'worker_resume_unverified'
+    )
+    const interrupted = await createQueuedMessageTestRig({ sessionId: session, restartable: true })
+    try {
+      expect(interrupted.store.getRecord(session)?.sessionId).toBe(session)
+      db.close()
+      await interrupted.crashRestartHostFromDisk()
+      db = open()
+      const recovered = interrupted.store.getRecord(session)
+      expect(recovered?.sessionId).toBe(session)
+      expect(() => verifyWorkerAcquisition(db, session, 'new', recovered!)).toThrow(
+        'worker_resume_unverified'
+      )
+      expect(interrupted.dispatch).not.toHaveBeenCalled()
+    } finally {
+      await interrupted.dispose()
+    }
+    verifyWorkerAcquisition(db, 'ordinary', 'new', record)
+    expect(() => verifyWorkerAcquisition(db, session, 'new', record)).toThrow(
+      'worker_resume_unverified'
+    )
+    const settled = settleRestartCutStart(db, initial.dispatch.id, {
+      getRuntimeId: () => 'new',
+      notifyMessageArrived: vi.fn()
+    })
+    expect(settled?.state).toBe('start_unknown')
+    expect(
+      await reconcileUnboundWorker(db, initial.dispatch.id, session, async () => ({
+        stopped: false
+      }))
+    ).toBe(false)
+    expect(db.getWorkerDispatch(initial.dispatch.id)?.state).toBe('start_unknown')
+    expect(
+      await reconcileUnboundWorker(db, initial.dispatch.id, session, async () => ({
+        stopped: true
+      }))
+    ).toBe(true)
+    expect(db.getWorkerDispatch(initial.dispatch.id)?.state).toBe('failed')
+    expect(() => verifyWorkerAcquisition(db, session, 'new', record)).toThrow(
+      'worker_resume_unverified'
+    )
+  })
+  it('runs a deterministic worker double from preamble check to settled report, holding the selection lock only while active', async () => {
+    const session = testOrcaSessionId('7d2e4a1b-9c3f-4e8a-8b12-3f4a5b6c7d8e')
+    const taskId = db.createTask({ runId: 'run_legacy_local', spec: 'sum 2 3' }).id
+    const { dispatch } = start(taskId)
+    markWorkerChat(db, dispatch.id, session)
+    db.prepareStartingWorkerAuthority({
+      dispatchId: dispatch.id,
+      handle: formatOrcaSessionAddress(session),
+      paneKey: null,
+      processIncarnation: null,
+      worktreeId: 'repo::worktree',
+      effects: [],
+      setupState: 'not_applicable'
+    })
+    const record = {
+      provider: 'codex',
+      options: { model: 'gpt-5.4', effort: 'high' },
+      providerHandleChain: []
+    }
+    verifyWorkerAcquisition(db, session, 'test', record)
+    checkBrief(db, dispatch.id, session, record)
+    const deps = { workerSelectionLock: (id: string) => activeSelection(db, id) }
+    expect(workerSelectionRefusal(deps, session, record)).toBeUndefined()
+    expect(workerSelectionRefusal(deps, session, { key: 'model' })?.ok).toBe(false)
+    expect(workerSelectionRefusal(deps, session, { key: 'effort' })?.ok).toBe(false)
+    expect(
+      workerSelectionRefusal(deps, session, { ...record, selection: { model: 'other' } })?.ok
+    ).toBe(false)
+    expect(workerSelectionRefusal(deps, 'normal', { key: 'model' })).toBeUndefined()
+    const rig = await createQueuedMessageTestRig({ sessionId: session, hostDeps: deps })
+    let result: string
+    try {
+      const fence = rig.store.requireWritableRecord(session).lease.runtimeFence
+      await rig.store.replaceSessionOptions({
+        sessionId: session,
+        fence,
+        options: record.options,
+        now: Date.now()
+      })
+      checkBrief(db, dispatch.id, session, rig.store.requireWritableRecord(session))
+      const receipt = await sendStructuredWorkerPreamble({
+        host: rig.host,
+        sessionId: session,
+        dispatchId: dispatch.id,
+        preamble: db.getTask(taskId)!.spec,
+        from: { kind: 'agent', senders: [], orchestration: null },
+        budgetMs: 300
+      })
+      expect(receipt).toBe('pending')
+      await vi.waitFor(() => expect(rig.dispatch).toHaveBeenCalledTimes(1), { timeout: 5000 })
+      const message = rig.dispatch.mock.calls[0][0]
+      expect(message.executionOptions).toMatchObject(record.options)
+      const block = message.body.blocks.find((b) => b.type === 'text')
+      if (!block || block.type !== 'text') {
+        throw new Error('missing test task')
+      }
+      expect(block.text).toBe('sum 2 3')
+      await rig.settleAccepted(message.clientMessageId, 'policy-test')
+      expect((await rig.submission(message.clientMessageId))?.dispatchState).toBe('accepted')
+      db.markWorkerDispatchReady(dispatch.id)
+      result = String(
+        block.text
+          .split(' ')
+          .slice(1)
+          .reduce((n, s) => n + Number(s), 0)
+      )
+    } finally {
+      await rig.dispose()
+    }
+    expect(
+      db.settleWorkerReport({ dispatchId: dispatch.id, taskId, outcome: 'succeeded', result })
+    ).toMatchObject({ action: 'settled' })
+    expect(db.getWorkerDispatch(dispatch.id)?.state).toBe('succeeded')
+    expect(db.getTask(taskId)).toMatchObject({ status: 'completed', result: '5' })
+    expect(workerSelectionRefusal(deps, session, { key: 'model' })).toBeUndefined()
+  })
+  it('blocks later sends after a provider reports drift', () => {
+    const session = 'worker'
+    const { dispatch } = start(task())
+    markWorkerChat(db, dispatch.id, session)
+    observeSelection(db, session, { model: 'different' })
+    expect(activeSelection(db, session)?.drift).toBe(1)
+    expect(
+      workerSelectionRefusal({ workerSelectionLock: (id) => activeSelection(db, id) }, session, {
+        provider: 'codex',
+        options: { model: 'gpt-5.4', effort: 'high' }
+      })?.ok
+    ).toBe(false)
+  })
   it('checks nested depth, acquisition and policy drift on the same claim', () => {
     const parent = start(task())
     const session = testOrcaSessionId('7d2e4a1b-9c3f-4e8a-8b12-3f4a5b6c7d8e')
+    markWorkerChat(db, parent.dispatch.id, session)
     db.db
       .prepare(
         "UPDATE dispatch_contexts SET assignee_orca_session_id=?, status='dispatched' WHERE id=?"

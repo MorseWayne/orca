@@ -1,3 +1,4 @@
+import { workerSelectionRefusal } from './worker-selection-lock'
 // Apply bot-level launch options to existing structured sessions using native chat's option path.
 import {
   shallowOptionsEqual,
@@ -136,6 +137,14 @@ async function applySingleLaunchOptions(
         return false
       }
       const { nextOptions, clearedKeys, fastHandledInPlace } = computed
+      if (
+        workerSelectionRefusal(context.deps, sessionId, {
+          provider: record.provider,
+          options: nextOptions
+        })
+      ) {
+        return false
+      }
       const fence = record.lease.runtimeFence
       const session = context.sessions.get(sessionId)
       const preClearIds =

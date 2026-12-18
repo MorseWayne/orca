@@ -1,3 +1,4 @@
+import { managedSession, reconcileUnboundWorker } from '../../policy/acquisition'
 import type { RuntimeTerminalWaitBlockedReason } from '../../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import type { OrchestrationDb } from '../../db/orchestration-db'
@@ -139,6 +140,27 @@ export function settleRestartCutStart(
     (!worker.agent_terminal_handle || chatBeforeBrief) &&
     !db.getFederatedDispatch(dispatchId)
   ) {
+    const marked = managedSession(worker)
+    if (marked && !worker.agent_terminal_handle) {
+      const unknown = db.markWorkerStartUnknown(
+        dispatchId,
+        worker.stage,
+        'Restart before worker chat binding. Close must be verified.'
+      )
+      if (canCloseStructuredChat(runtime)) {
+        void reconcileUnboundWorker(db, dispatchId, marked, async () => {
+          await runtime.ensureStructuredAgentSessionHost()
+          return closeStructuredAgentSessionChild(marked, { runtime })
+        })
+          .then((done) => {
+            if (!done) {
+              console.warn('[worker-policy] unconfirmed cleanup', dispatchId)
+            }
+          })
+          .catch(() => console.warn('[worker-policy] cleanup failed', dispatchId))
+      }
+      return unknown
+    }
     return reportFailedWorkerStart(
       db,
       worker,

@@ -57,3 +57,21 @@ matching session options. This verifies host selection, not provider-side
 inference. Do not treat these limits as process, account or credential
 isolation. Manual shells, unrelated chats, other profiles and remote runtimes
 are outside the boundary. No UI is added.
+
+## Active worker changes and recovery
+
+An accepted managed assignment marks the new session ID in the orchestration
+database before chat creation. Until binding succeeds, acquisition is refused.
+After a restart an unbound marked start remains unknown until closure can be
+verified. Check the dispatch and retained session before manual reconciliation.
+Do not delete records to recover capacity.
+
+The Native Chat host locks model and effort picks, target changes and
+conflicting launch or message selections while the managed assignment is
+active. It checks the record before sending the brief and the execution
+options at adapter dispatch. A conflicting provider report blocks subsequent
+delivery. This cannot undo an in-flight turn or detect an unreported change.
+
+The nonpublishing CI workflow runs on pushes to dev/runtime-worker-policy
+and on manual dispatch for that same branch. GitHub requires the workflow
+to be available on the default branch to offer manual dispatch.

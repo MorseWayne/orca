@@ -1,3 +1,4 @@
+import { workerSelectionRefusal } from '../options/worker-selection-lock'
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionSendResult } from '../../../../shared/agent-session/agent-session-wire'
@@ -102,6 +103,15 @@ export async function admitStructuredAgentSessionSend(
   queueOnly = false
 ): Promise<TurnOutcome<AgentSessionSendResult> | null> {
   const record = context.deps.store.getRecord?.(ctx.sessionId)
+  const locked = workerSelectionRefusal(context.deps, ctx.sessionId, {
+    provider: params.optionsAgent ?? record?.provider ?? '',
+    options: { ...record?.options, ...params.options },
+    selection: params.selection,
+    staged: params.targetSelection ?? record?.stagedTargetSelection
+  })
+  if (locked) {
+    return locked
+  }
   let { targetSelection, inheritedFromStaged } = resolveAdmittedTargetSelection(params, record)
   if (
     targetSelection &&

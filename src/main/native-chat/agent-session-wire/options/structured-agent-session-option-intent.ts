@@ -1,3 +1,4 @@
+import { workerSelectionRefusal, type WorkerSelectionDeps } from './worker-selection-lock'
 import {
   IN_PROCESS_OPTIONS_READER,
   type StructuredAgentSessionOptionsReader
@@ -59,7 +60,7 @@ export function structuredAgentSessionOptionOverridesRefusal(
 
 /** Records literal picks for registered keys; the native control owns value acceptance. */
 export async function recordStructuredAgentSessionOptionIntent(
-  deps: {
+  deps: WorkerSelectionDeps & {
     store: Pick<AgentSessionRecordStore, 'getRecord' | 'replaceSessionOptions' | 'updateRecord'>
     agents: Pick<StructuredAgentRegistry, 'definition'>
     adapter?: Pick<StructuredAgentSessionAdapter, 'projectOptions' | 'permissionModePickRefused'>
@@ -73,6 +74,10 @@ export async function recordStructuredAgentSessionOptionIntent(
   reader: StructuredAgentSessionOptionsReader = IN_PROCESS_OPTIONS_READER
 ): Promise<TurnOutcome<AgentSessionOptionResult>> {
   const { sessionId, fence } = ctx
+  const locked = workerSelectionRefusal(deps, sessionId, input)
+  if (locked) {
+    return locked
+  }
   const record = deps.store.getRecord(sessionId)
   if (
     record?.providerSwitchedAtFence !== undefined &&

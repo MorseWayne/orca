@@ -176,3 +176,7 @@ export async function assertStructuredAgentSessionInputReady(input: {
     })
   }
 }
+
+export const neverReachedAgent = () => ({
+  failure: agentSessionFailureFact('restartFailed', { neverReachedAgent: true })
+})

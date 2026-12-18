@@ -172,6 +172,7 @@ function settleReady(
         })
       )
       const sourceChild = current.child
+      context.deps.observeWorkerSelection?.(event.sessionId, event.reportedOptions)
       context.runtimeState.startupAttempts.ready(event.sessionId, child)
       noteStructuredAgentSessionRuntimeOptions(
         current.child,
@@ -246,6 +247,7 @@ export async function settleStructuredAgentSessionOptionsReported(
   ) {
     return
   }
+  context.deps.observeWorkerSelection?.(event.sessionId, event.reportedOptions)
   noteStructuredAgentSessionRuntimeOptions(child, event.reportedOptions, false, event.steering)
   if (child.phase === 'starting') {
     const readiness = context.runtimeState.startupAttempts.readiness(event.sessionId, {

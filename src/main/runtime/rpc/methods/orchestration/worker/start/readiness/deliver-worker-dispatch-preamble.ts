@@ -1,3 +1,5 @@
+import { enforcing } from '../../../../../../orchestration/policy/worker-policy'
+import { checkBrief } from '../../../../../../orchestration/policy/acquisition'
 import type { RuntimeTerminalSend } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-send-contract'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import type { OrchestrationDb } from '../../../../../../orchestration/db/orchestration-db'
@@ -103,6 +105,15 @@ export async function deliverWorkerDispatchPreamble(args: {
     // A stop that landed after the start's last wait hands the worker back, as the terminal path does.
     if (args.db.getWorkerDispatch(args.dispatchId)?.state !== 'starting') {
       throw new Error('request_aborted')
+    }
+    if (enforcing()) {
+      const session = structuredSession.identity.sessionId
+      checkBrief(
+        args.db,
+        args.dispatchId,
+        session,
+        structuredSession.host.deps.store.requireWritableRecord(session)
+      )
     }
     const delivery = await sendStructuredWorkerPreamble({
       host: structuredSession.host,
