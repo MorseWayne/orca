@@ -115,6 +115,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   const isDev = !app.isPackaged
   // Resolve Windows appData before recovery/instance-lock steps can read userData.
   ensureWindowsAppDataPath(app)
+  process.env.ORCA_APP_VERSION = app.getVersion()
   configurePreviewProfile(app)
   if (runProfileStateRecoveryPreflight()) {
     return false
@@ -159,8 +160,6 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   installUncaughtExceptionQuitGuard()
   // #9441: log background rejections so restore failure cannot silently kill main.
   installUnhandledRejectionLogging()
-  // Expose version without Electron imports for main/daemon TERM_PROGRAM_VERSION.
-  process.env.ORCA_APP_VERSION = app.getVersion()
   configureRemoteServerUpdater(
     {
       getSnapshot: async (runtimeId) =>

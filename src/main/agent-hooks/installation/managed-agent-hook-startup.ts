@@ -4,6 +4,7 @@ import {
 } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { recordManagedHookInstallFailure } from './install-telemetry'
 import type { installManagedAgentHooks } from './managed-agent-hook-controls'
+import { isWorkerPolicyPreview } from '../../../shared/app-lifecycle/identity/worker-policy-preview'
 
 type StartupHookSettings = NonNullable<Parameters<typeof installManagedAgentHooks>[0]>
 
@@ -12,7 +13,7 @@ export function reconcileStartupManagedAgentHooks(host: {
   isQuitting: () => boolean
   shouldHydrateShellPath: boolean
 }): void {
-  if (!isAgentStatusHooksEnabled(host.getSettings())) {
+  if (isWorkerPolicyPreview() || !isAgentStatusHooksEnabled(host.getSettings())) {
     return
   }
   void import('./managed-agent-hook-controls')

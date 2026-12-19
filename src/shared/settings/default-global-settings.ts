@@ -9,6 +9,7 @@ import { getDefaultTerminalQuickCommands } from '../terminal/quick-commands/term
 import { TASK_PROVIDERS } from '../work-items/task-providers'
 import * as sourceControlAiSettings from '../source-control/ai/settings/source-control-ai-settings'
 import { DEFAULT_APP_ICON_ID } from '../app-lifecycle/identity/app-icon'
+import { isWorkerPolicyPreview } from '../app-lifecycle/identity/worker-policy-preview'
 import { DEFAULT_OPEN_IN_APPLICATIONS } from '../editor/launch/open-in-applications'
 import { DEFAULT_BROWSER_MEMORY_SAVER_HOURS } from '../browser/guest-lifecycle/browser-memory-saver'
 import { DEFAULT_DISABLED_TUI_AGENTS } from '../agent-launch/catalog/tui-agent-selection'
@@ -36,6 +37,7 @@ export function buildDefaultSettings(args: {
   notifications: NotificationSettings
   voice: VoiceSettings
 }): GlobalSettings {
+  const preview = isWorkerPolicyPreview()
   return {
     workspaceDir: args.workspaceDir,
     worktreeVisibilityDefaults: { external: 'hide' },
@@ -61,7 +63,7 @@ export function buildDefaultSettings(args: {
     leftSidebarTintOpacity: DEFAULT_LEFT_SIDEBAR_TINT_OPACITY,
     uiLanguage: UI_LANGUAGE_SYSTEM,
     uiLanguagePortugueseMigrationApplied: true,
-    appIcon: DEFAULT_APP_ICON_ID,
+    appIcon: preview ? 'blue' : DEFAULT_APP_ICON_ID,
     appFontFamily: args.appFontFamily,
     editorAutoSave: false,
     editorFormatOnSave: false,
@@ -260,7 +262,7 @@ export function buildDefaultSettings(args: {
     agentYoloDefaultsMigrated: true,
     agentPermissionDefault: 'full-access',
     agentPermissionOverrides: {},
-    agentStatusHooksEnabled: true,
+    agentStatusHooksEnabled: !preview,
     claudeSubagentNavigationEnabled: true,
     agentWorkspaceTrustEnabled: true,
     agentWorkspaceTrustExistingReposMigrated: true,

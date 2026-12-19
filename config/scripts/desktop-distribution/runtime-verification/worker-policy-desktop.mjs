@@ -20,6 +20,7 @@ export function verifyDesktop(dir, version) {
   const resources = join(dir, 'resources')
   const metadata = JSON.parse(extractFile(join(resources, 'app.asar'), 'package.json').toString())
   assert.equal(metadata.version, version)
+  assert.equal(metadata.productName, 'Orca R8')
   assert(!existsSync(join(resources, 'app-update.yml')), 'Unexpected update feed')
   const assets = join(resources, 'app.asar.unpacked/out/renderer/assets')
   assert(
@@ -62,6 +63,12 @@ async function smoke() {
     assert.equal(readFileSync(join(dir, 'SOURCE_COMMIT'), 'utf8').trim(), sha)
     assert.equal(readFileSync(join(dir, 'VERSION'), 'utf8').trim(), version)
     verifyDesktop(dir, version)
+    const executablePath = join(dir, win ? 'Orca-R8.exe' : 'orca-ide')
+    assert(existsSync(executablePath))
+    if (win) {
+      assert(!existsSync(join(dir, 'Orca.exe')))
+      assert(existsSync(join(dir, 'Orca-R8_wer.dll')))
+    }
     const profile = join(temp, 'profile')
     mkdirSync(profile)
     const env = {
@@ -111,7 +118,7 @@ async function smoke() {
     assert.match(guide, /Managed Worker policy/)
     assert.match(guide, /--role <approved_role>/)
     const desktop = await _electron.launch({
-      executablePath: join(dir, win ? 'Orca.exe' : 'orca-ide'),
+      executablePath,
       cwd: temp,
       args: [`--user-data-dir=${profile}`],
       chromiumSandbox: true,
@@ -121,12 +128,22 @@ async function smoke() {
     try {
       const meta = await desktop.evaluate(({ app }) => ({
         version: app.getVersion(),
+        name: app.getName(),
         profile: app.getPath('userData'),
+        session: app.getPath('sessionData'),
+        home: app.getPath('home'),
+        codex: process.env.CODEX_HOME,
+        claude: process.env.CLAUDE_CONFIG_DIR,
         packaged: app.isPackaged
       }))
       assert(meta.packaged)
       assert.equal(meta.version, version)
+      assert.equal(meta.name, 'Orca R8')
       assert.equal(resolve(meta.profile), resolve(profile))
+      assert.equal(resolve(meta.session), resolve(profile))
+      assert.equal(resolve(meta.home), resolve(profile, 'home'))
+      assert.equal(meta.codex, join(meta.home, '.codex'))
+      assert.equal(meta.claude, join(meta.home, '.claude'))
       const window = await desktop.firstWindow({ timeout: 45000 })
       await window.locator('#root > *').first().waitFor({ state: 'attached', timeout: 45000 })
       await window.locator('#root button:visible').first().waitFor({ timeout: 45000 })

@@ -52,11 +52,11 @@ fn main() {
         ))
     };
 
-    let electron_path = app_directory.join("Orca.exe");
+    let electron_path = desktop_executable(app_directory, resources_directory);
     if !electron_path.is_file() {
         fail(&format!(
-            "Unable to locate Orca.exe next to \"{}\"",
-            resources_directory.display()
+            "Unable to locate the Orca desktop at \"{}\"",
+            electron_path.display()
         ));
     }
 
@@ -109,6 +109,46 @@ fn main() {
 
     env::set_var("ELECTRON_RUN_AS_NODE", "1");
     run_cli(&electron_path, &cli_path)
+}
+
+fn desktop_executable(app: &Path, resources: &Path) -> PathBuf {
+    let preview = app.join("Orca-R8.exe");
+    if !preview.is_file() {
+        return app.join("Orca.exe");
+    }
+    let version = read_packaged_version(&resources.join("app.asar.unpacked/out/package.json"))
+        .unwrap_or_else(|| fail("Missing Orca R8 version"));
+    let sha = version
+        .split_once("-workerpolicy.g")
+        .map(|(_, sha)| sha)
+        .filter(|sha| sha.len() == 40 && sha.bytes().all(|b| b.is_ascii_hexdigit()))
+        .unwrap_or_else(|| fail("Invalid Orca R8 version"));
+    // A CLI launched outside R8 must not discover the running stable desktop or its cached runtime.
+    if env::var("ORCA_APP_VERSION").as_deref() != Ok(version.as_str())
+        || env::var_os("ORCA_USER_DATA_PATH").is_none()
+    {
+        let base = env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .unwrap_or_else(|| fail("Orca R8 requires an absolute APPDATA directory"));
+        let profile = base.join(format!("orca-policy-{}", &sha[..12]));
+        let home = profile.join("home");
+        env::set_var("ORCA_USER_DATA_PATH", profile);
+        env::set_var("USERPROFILE", &home);
+        env::set_var("HOME", &home);
+        env::set_var("CODEX_HOME", home.join(".codex"));
+        env::set_var("CLAUDE_CONFIG_DIR", home.join(".claude"));
+        for name in [
+            "ORCA_PAIRING_CODE",
+            "ORCA_REMOTE_PAIRING",
+            "ORCA_ENVIRONMENT",
+        ] {
+            env::remove_var(name);
+        }
+    }
+    env::set_var("ORCA_APP_VERSION", version);
+    env::set_var("ORCA_DISABLE_BUN_AOT_RUNTIME", "1");
+    preview
 }
 
 fn should_use_electron_only_cli() -> bool {

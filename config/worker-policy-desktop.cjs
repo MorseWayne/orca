@@ -6,4 +6,16 @@ if (
 ) {
   throw new Error('Expected the full worker policy preview version')
 }
-module.exports = { ...base, publish: null }
+module.exports = {
+  ...base,
+  appId: 'com.morsewayne.orca.r8',
+  productName: 'Orca R8',
+  protocols: [],
+  extraMetadata: { ...base.extraMetadata, productName: 'Orca R8' },
+  win: {
+    ...base.win,
+    executableName: 'Orca-R8',
+    icon: 'resources/app-icons/orca-blue.png'
+  },
+  publish: null
+}

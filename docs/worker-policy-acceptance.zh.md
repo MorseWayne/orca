@@ -4,6 +4,10 @@
 
 从同一次运行下载 `worker-policy-server-linux-x64`、`worker-policy-desktop-windows-x64`、`worker-policy-desktop-linux-x64` 三种制品，名称末尾均追加连字符和完整 SHA，保留 5 天。任何一个失败或缺失即暂停。三包均未签名，先独立核对来源、提交和任务记录。解开 ZIP 后用 Linux 的 `sha256sum -c *.sha256` 或 PowerShell 的 `Get-FileHash -Algorithm SHA256 *.tar.gz` 对照随包摘要，再用 `tar -xzf 文件名` 解到各自空目录。三份 `SOURCE_COMMIT` 必须与该次运行的完整 SHA 一致。以该提交根目录 `package.json` 的 `version` 为准，Server 的 `VERSION` 首行为 `orca <版本>`，桌面为 `<版本>-workerpolicy.g<完整 SHA>`。例如本次对齐的正式版为 `1.4.314`。校验和只检测损坏。系统拦截时停止，不关闭保护。
 
+**Windows 并行试用**　将预览版解压到空目录，直接启动 `win-unpacked\Orca-R8.exe`。首次启动应显示 Orca R8、蓝色图标，数据位于 `%APPDATA%\orca-policy-<提交前12位>`。浏览器会话、预览版主目录和默认 Codex、Claude 配置均在该目录内。预览版跳过 `orca://` 注册、全局 CLI 注册和启动时的共享 Hook 安装。保留原版运行，验证其项目、终端和协议关联未变化。该隔离只区分应用配置，同一 Windows 用户仍有权读写相同文件。请勿将两个版本同时指向同一工作树进行写入。
+
+通过 SSH 隧道连接已部署的回环服务时，保持端口转发，使用 Remote Orca Servers → Add server → Paste access link，勾选 I reach this address through an SSH tunnel。请在预览版窗口内粘贴链接，直接点击链接可能唤起原版。
+
 **2 · 独立 Linux**　仅用获准的一次性 x64 glibc 测试机、空白非 root 账号和专用私网。不要套用到已有服务。管理员在干净系统上独立准备 /etc/orca，root 属主、专用只读组、目录 0750、两个普通文件 0640，无链接、额外写权限或可写祖先。worker-policy.id 为本机独有的 16 随机字节小写十六进制。worker-policy.yaml 示例仅适用于接受厂商委派不在治理内的测试，若要求禁用则保留 disabledRequired 并预期拒绝。
 
 ```yaml
@@ -40,7 +44,7 @@ IP=127.0.0.1
 "$APP/bin/orca" pair --rotate --address "$IP" --environment local
 ```
 
-**3 · 双端配对及草案**　Windows 与 Linux 各用空白测试系统账号，运行 win-unpacked/Orca.exe 或 linux-unpacked/orca-ide，不安装。Add server 各自配对，核对目标、同一项目和会话。原版另用空白账号作对照，独立检查连接能否建立，即使能连也应没有 Worker routes。定制端 Settings → Orchestration 选该 Linux 主机 → Browse server workspaces 选 project → 把唯一的 build 行改名为 review，选择服务器实际列出的 codex、精确模型 ID 和 effort（仅当可用才选 gpt-5.4/high）。Claude 另轮验收，先换为其目录支持的选择，核对 fastMode 明确关闭。预览、确认提交、复制完整 Administrator draft 到可信管理员渠道。配对能力只允许暂存。另一端此时读回仍是旧值。离线、旧服务或目录未知不得用本机目录替代。
+**3 · 双端配对及草案**　Windows 与 Linux 各用空白测试系统账号，运行 win-unpacked/Orca-R8.exe 或 linux-unpacked/orca-ide，不安装。Add server 各自配对，核对目标、同一项目和会话。原版另用空白账号作对照，独立检查连接能否建立，即使能连也应没有 Worker routes。定制端 Settings → Orchestration 选该 Linux 主机 → Browse server workspaces 选 project → 把唯一的 build 行改名为 review，选择服务器实际列出的 codex、精确模型 ID 和 effort（仅当可用才选 gpt-5.4/high）。Claude 另轮验收，先换为其目录支持的选择，核对 fastMode 明确关闭。预览、确认提交、复制完整 Administrator draft 到可信管理员渠道。配对能力只允许暂存。另一端此时读回仍是旧值。离线、旧服务或目录未知不得用本机目录替代。
 
 **4 · 本机审批**　按同一提交 docs/runtime-worker-policy.md 的 Independent Linux confirmation，由管理员独立审查锁定源码、以普通身份重建工具并验证，使用管理员独占的 Node 24、工具目录、干净环境和私有草案文件。禁止提权执行下载包或工作树代码。核对目标、模式、前后差异及有效期，草案只绑定主机与 YAML 版本，重启或换模式不自动失效。30 分钟内仅批准核过的完整摘要。旧版本冲突应拒绝。两端 Read back from server，比对版本、review 行和其他限额，重连再读。写入不改变已有 Worker。
 

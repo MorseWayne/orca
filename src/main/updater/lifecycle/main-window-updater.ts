@@ -1,4 +1,4 @@
-import { workerPolicyPreviewCommit } from '../../startup/worker-policy-preview'
+import { workerPolicyPreviewCommit } from '../../../shared/app-lifecycle/identity/worker-policy-preview'
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import { join } from 'node:path'

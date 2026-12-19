@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import type { CliInstallStatus } from '../../shared/cli/cli-install-types'
+import { isWorkerPolicyPreview } from '../../shared/app-lifecycle/identity/worker-policy-preview'
 import { CliInstaller } from '../cli/cli-installer'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import {
@@ -107,6 +108,30 @@ export async function removeLocalCliRegistration(): Promise<CliInstallStatus> {
 }
 
 export function registerCliHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
+  if (isWorkerPolicyPreview()) {
+    // The bundled launcher works without claiming the user's PATH or WSL commands.
+    const unavailable = (): CliInstallStatus => ({
+      platform: process.platform,
+      commandName: 'orca',
+      commandPath: null,
+      pathDirectory: null,
+      pathConfigured: null,
+      launcherPath: null,
+      installMethod: null,
+      supported: false,
+      state: 'unsupported',
+      currentTarget: null,
+      unsupportedReason: 'launch_mode_unavailable',
+      detail: 'Orca R8 uses a private CLI. System command registration is disabled.'
+    })
+    ipc.handle('cli:getInstallStatus', unavailable)
+    ipc.handle('cli:install', unavailable)
+    ipc.handle('cli:remove', unavailable)
+    ipc.handle('cli:getWslInstallStatus', unavailable)
+    ipc.handle('cli:installWsl', unavailable)
+    ipc.handle('cli:removeWsl', unavailable)
+    return
+  }
   let staleAppImageRepairAttempt: {
     promise: Promise<CliInstallStatus | null>
     retryAfter: number

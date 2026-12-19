@@ -7,6 +7,7 @@ import {
   isManagedAgentHookTarget
 } from '../../../shared/agent-hook-listener/configuration/managed-agent-hook-targets'
 import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
+import { isWorkerPolicyPreview } from '../../../shared/app-lifecycle/identity/worker-policy-preview'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { AgentLaunchProfileSettings } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import {
@@ -267,6 +268,9 @@ export async function applyAgentStatusHooksEnabled(
   settings: ManagedHookSettings = null,
   options: ApplyOptions = {}
 ): Promise<AgentHookInstallStatus[]> {
+  if (isWorkerPolicyPreview()) {
+    return []
+  }
   if (!enabled) {
     return options.keepSharedEntries
       ? await getManagedAgentHookStatuses()

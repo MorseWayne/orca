@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { isWorkerPolicyPreview } from '../../../shared/app-lifecycle/identity/worker-policy-preview'
 import { openAppImageRuntimeIdentity } from '../../updater/linux-package/appimage-runtime-identity'
 import { prepareAppImageCopyForServe } from '../../cli/appimage/appimage-serve-preparation'
 import { CliInstaller } from '../../cli/cli-installer'
@@ -7,7 +8,7 @@ import { installLinuxBareOrcaDispatcher } from '../../cli/launchers/linux-bare-o
 /** Headless serve has no renderer to run the normal cli:install flow, so it registers here. */
 export async function registerCliForHeadlessServe(): Promise<void> {
   // Windows registry PATH installation cannot fix this server's existing child environments.
-  if (process.platform !== 'darwin' && process.platform !== 'linux') {
+  if (isWorkerPolicyPreview() || (process.platform !== 'darwin' && process.platform !== 'linux')) {
     return
   }
   const runtimeIdentity = process.platform === 'linux' ? openAppImageRuntimeIdentity() : null
