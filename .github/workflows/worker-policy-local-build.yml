@@ -1,13 +1,13 @@
 name: Worker policy validation
 on:
   push:
-    branches: [dev/runtime-worker-policy]
+    branches: [main, dev/runtime-worker-policy]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
-    if: github.ref == 'refs/heads/dev/runtime-worker-policy'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev/runtime-worker-policy'
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +35,7 @@ jobs:
       - run: pnpm run build:electron-vite
 
   linux-server:
-    if: github.ref == 'refs/heads/dev/runtime-worker-policy'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev/runtime-worker-policy'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -67,7 +67,7 @@ jobs:
           compression-level: 0
 
   desktop-package:
-    if: github.ref == 'refs/heads/dev/runtime-worker-policy'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev/runtime-worker-policy'
     strategy:
       fail-fast: false
       matrix:

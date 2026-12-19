@@ -1,6 +1,8 @@
 # Orca R8 双桌面验收单
 
-**1 · 取得同一提交的三个包**　仅在接受公开测试包后，由仓库所有者自行选择是否推送开发分支。R7 的 Server 上传规则仍生效。若也接受公开桌面包，在构建前将 Actions 仓库变量 ORCA_POLICY_DESKTOP_ARTIFACTS 设为 true。默认仅构建和验证桌面。开发分支 dev/runtime-worker-policy 的 push 触发，手动按钮要求默认分支已有此工作流。下载 Worker policy validation 同一完整 SHA 下的 worker-policy-server-linux-x64、worker-policy-desktop-windows-x64、worker-policy-desktop-linux-x64 三种制品（名称末尾均追加连字符和完整 SHA），保留 5 天。任何一个失败或缺失即暂停。未签名，先独立核对来源、提交和任务记录。解开 ZIP 后用 Linux 的 sha256sum -c *.sha256 或 PowerShell 的 Get-FileHash -Algorithm SHA256 *.tar.gz 对照随包摘要，再用 tar -xzf 文件名 解到各自空目录。三份 SOURCE_COMMIT 必须相同，Server VERSION 首行为 orca 1.4.214，桌面为 1.4.214-workerpolicy.g 加完整 SHA。校验和只检测损坏。系统拦截时停止，不关闭保护。
+**1 · 取得同一提交的三个包**　Fork 的 `main` 和 `dev/runtime-worker-policy` 支持推送触发 Worker policy validation。默认分支包含工作流后也可选择这两个分支手动运行。Server 冒烟成功后上传测试包。桌面默认仅构建和验证，仅当仓库所有者已明确允许公开桌面测试包并将 Actions 变量 `ORCA_POLICY_DESKTOP_ARTIFACTS` 设为 `true` 时才上传。
+
+从同一次运行下载 `worker-policy-server-linux-x64`、`worker-policy-desktop-windows-x64`、`worker-policy-desktop-linux-x64` 三种制品，名称末尾均追加连字符和完整 SHA，保留 5 天。任何一个失败或缺失即暂停。三包均未签名，先独立核对来源、提交和任务记录。解开 ZIP 后用 Linux 的 `sha256sum -c *.sha256` 或 PowerShell 的 `Get-FileHash -Algorithm SHA256 *.tar.gz` 对照随包摘要，再用 `tar -xzf 文件名` 解到各自空目录。三份 `SOURCE_COMMIT` 必须与该次运行的完整 SHA 一致。以该提交根目录 `package.json` 的 `version` 为准，Server 的 `VERSION` 首行为 `orca <版本>`，桌面为 `<版本>-workerpolicy.g<完整 SHA>`。例如本次对齐的正式版为 `1.4.314`。校验和只检测损坏。系统拦截时停止，不关闭保护。
 
 **2 · 独立 Linux**　仅用获准的一次性 x64 glibc 测试机、空白非 root 账号和专用私网。不要套用到已有服务。管理员在干净系统上独立准备 /etc/orca，root 属主、专用只读组、目录 0750、两个普通文件 0640，无链接、额外写权限或可写祖先。worker-policy.id 为本机独有的 16 随机字节小写十六进制。worker-policy.yaml 示例仅适用于接受厂商委派不在治理内的测试，若要求禁用则保留 disabledRequired 并预期拒绝。
 

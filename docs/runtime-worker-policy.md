@@ -83,9 +83,11 @@ active. It checks the record before sending the brief and the execution
 options at adapter dispatch. A conflicting provider report blocks subsequent
 delivery. This cannot undo an in-flight turn or detect an unreported change.
 
-The nonpublishing CI workflow runs on pushes to dev/runtime-worker-policy
-and on manual dispatch for that same branch. GitHub requires the workflow
-to be available on the default branch to offer manual dispatch.
+Worker policy validation runs on pushes to `main` and `dev/runtime-worker-policy`.
+Manual dispatch is limited to those branches once the workflow exists on the
+default branch. The server job uploads its smoke-tested archive. Desktop
+uploads require `ORCA_POLICY_DESKTOP_ARTIFACTS=true` in repository variables.
+Use the same run and full commit SHA for all three packages.
 
 ## Paired desktop route editor (experimental)
 
@@ -179,3 +181,25 @@ or a version change. After a restart verify the table directly. Use a new Run af
 Restart for changes to launch environment or mode. Verify a fresh admission
 before relying on any change. A lost
 acknowledgement requires read-back before retrying.
+
+## Fork customization inventory
+
+The first release baseline is `v1.4.314` (`822f479c10`). The original customization
+range is `7be0654dd0..0f715ad788`. Use `git diff --name-status 7be0654dd0 0f715ad788`
+for the complete original file list, including tests and generated guides.
+The paths below use `policy/` for `src/main/runtime/orchestration/policy/`.
+
+| Original commits | Code to review on each release update | Regression check |
+| --- | --- | --- |
+| `f91eeaefe3`, `ae5d27bccf` | `policy/worker-policy.ts`, `policy/admission.ts`, CLI role parsing and dispatch reservations | Verify YAML audit and enforcement, capacity, retries, depth and remote refusals. |
+| `2f72fecf7b`, `57a15466e6` | Native Chat delivery and `worker-selection-lock.ts` | Check model and effort locks, Claude Fast mode and recovery in the admission and host option tests. |
+| `f216c5cfe6` | `policy/codex-thread-evidence.ts` | Keep the evidence prototype separate from enforcement. Missing trusted evidence must still block `disabledRequired`. |
+| `9f07b3faca`, `6aeca27c7c` | `WorkerRoutes.tsx`, `WorkerRouteCatalog.tsx`, `policy/route-*.ts` | Check server catalog selection, draft expiry, stale versions and independent local approval. |
+| `9b1c7718bc`, `45c3068f30` | Paired desktop profiles, session subscriptions and journal shutdown in test fixtures | Run the paired profile, reader and host option tests. Verify both real desktops separately. |
+| `3fbc7f21c7`, `1a634dd2ce` | `worker-policy-local-build.yml`, `worker-policy-server.sh`, `worker-policy-desktop.mjs`, preview profile and updater | Check isolation, startup, artifact upload conditions and matching source commits. |
+| `0f715ad788` | `policy/coordinator.ts` and structured agent launch instructions | Check caller binding and repeat both ordinary prompts in fresh chats using `worker-policy-acceptance.zh.md`. |
+
+For the next update, branch from the fork's `main` into a temporary `sync/*`
+branch and merge the selected official release tag. Compare the resulting
+tree with that tag to review the fork's remaining changes. Recheck the CLI
+guide and its bundled copy together. Preserve later fork changes made after R8.

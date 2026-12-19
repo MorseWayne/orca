@@ -4,7 +4,7 @@
 
 ## 取得与核对
 
-在已启用 Actions 的开发 Fork，推送到 `dev/runtime-worker-policy` 会触发 Worker policy validation。只有该分支能运行本工作流的任务。手动按钮还要求默认分支已经包含工作流。Linux Server 任务和两项桌面验证独立。仅 Server 打包和启动、配对、终端冒烟全部成功才上传，保留 5 天。选择对应提交的 `worker-policy-server-linux-x64-<完整 SHA>`，下载并解压 Actions 外层 ZIP。核对代码来源、运行记录和摘要，随包校验和只检测内容损坏，不能代替来源认证。
+在已启用 Actions 的 Fork，推送到 `main` 或 `dev/runtime-worker-policy` 会触发 Worker policy validation。默认分支包含工作流后，也可在这两个分支上手动运行。Linux Server 任务和两项桌面验证独立。仅 Server 打包和启动、配对、终端冒烟全部成功才上传，保留 5 天。选择对应提交的 `worker-policy-server-linux-x64-<完整 SHA>`，下载并解压 Actions 外层 ZIP。核对代码来源、运行记录和摘要，随包校验和只检测内容损坏，不能代替来源认证。
 
 ## 非特权试用
 
