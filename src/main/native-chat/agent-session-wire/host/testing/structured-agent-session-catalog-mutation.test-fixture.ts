@@ -61,7 +61,8 @@ export async function disposeCatalogMutationHost(rig: RestTestRig): Promise<void
       'fixture resource drain'
     )
   } finally {
-    closeTestJournalHostDatabase(rig.root)
+    // Release the SQL reader and writer handles before Windows removes the profile.
+    await closeTestJournalHostDatabase(rig.root)
   }
 }
 

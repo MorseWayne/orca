@@ -1,3 +1,4 @@
+import { WORKER_ROUTE_METHODS } from './client-state/worker-routes'
 import { EAGER_CORE_RPC_METHODS, EAGER_SERVICE_RPC_METHODS } from './eager-rpc-method-registry'
 import { DESKTOP_WINDOW_METHODS } from './host-management/desktop-window'
 import { AGENT_HOOK_METHODS } from './agent-hooks/agent-hooks'
@@ -197,6 +198,7 @@ const SERVICE_RPC_METHODS = [
   ...TERMINAL_METHODS,
   ...TERMINAL_DAEMON_METHODS,
   ...CLIENT_UI_METHODS,
+  ...WORKER_ROUTE_METHODS,
   ...WINDOW_OWNERSHIP_METHODS,
   ...NATIVE_CHAT_METHODS
 ] as const

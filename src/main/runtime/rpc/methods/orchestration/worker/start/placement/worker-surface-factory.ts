@@ -1,3 +1,4 @@
+import { refuseUnverified } from '../../../../../../orchestration/policy/worker-policy'
 import type { RuntimeTerminalCreate } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import type { AgentLaunchPreferences } from '../../../../../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
@@ -65,6 +66,7 @@ export function workerSurfaceFactory(
       }
     },
     createTerminalAgent: async ({ worktreeId }) => {
+      refuseUnverified('terminal_fallback')
       recordSurfaceStage(worktreeId)
       const dispatch = args.db.getDispatchContextById(args.dispatchId)
       const terminal = await createExistingWorktreeWorkerTerminal({

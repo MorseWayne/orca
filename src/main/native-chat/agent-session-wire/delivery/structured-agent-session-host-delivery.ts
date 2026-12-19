@@ -197,6 +197,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
     stopping: input.clientDelivery.readStopping,
     now: () => deps.now?.() ?? Date.now(),
     acquireAborts,
+    workerSelectionLock: deps.workerSelectionLock,
     recordRanOptions: (sessionId, fence, submission) =>
       createStructuredAgentSessionRanRecorder(
         { deps, sessions, now: () => deps.now?.() ?? Date.now() },

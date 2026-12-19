@@ -1,3 +1,4 @@
+import { workerSelectionRefusal } from '../options/worker-selection-lock'
 import type {
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult,
@@ -127,6 +128,10 @@ export async function setStructuredAgentSessionTargetSelection(
     {
       ...plan,
       run: async (ctx) => {
+        const locked = workerSelectionRefusal(context.deps, ctx.sessionId, { target: true })
+        if (locked && params.targetSelection) {
+          return locked
+        }
         if (!(
           context.deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased()
         )) {

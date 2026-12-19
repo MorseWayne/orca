@@ -1,3 +1,4 @@
+import { resolvePolicyStart } from './start/resolve-policy-start'
 import { stopHelperAfterStart } from './worker-stop'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import type { z } from 'zod'
@@ -31,7 +32,6 @@ import { withKeepOpenDefault } from './start/worker-keep-open-default'
 import { withRetryWorkerLaunchDefaults } from './start/worker-retry-launch-defaults'
 import type { WorkerStartInput } from './start/worker-start-input'
 import { withTerminalUsage } from './start/worker-start-terminal-usage'
-import { snapshotCoordinatorChatPermission } from './start/worker-chat-permission'
 import { prepareWorkerQuestionLink } from './start/worker-question-link'
 
 type WorkerStartContext = Pick<RpcContext, 'runtime' | 'orchestrationMutation' | 'callerScope'> &
@@ -63,23 +63,16 @@ export const ORCHESTRATION_WORKER_START_METHODS = [
 
 /** worker-start, and a follow-up sent to a finished worker, which is worker-start run for the sender. */
 export async function startWorker(
-  startParams: z.infer<typeof WorkerStartParams>,
+  input: z.infer<typeof WorkerStartParams>,
   ctx: WorkerStartContext,
   startFollowUp?: WorkerFollowUp
 ): Promise<unknown> {
   const { runtime, orchestrationMutation, orchestrationCaller } = ctx
-  if (startParams.origin !== undefined && startParams.on) {
-    throw new OrchestrationError(
-      'invalid_argument',
-      "--item can't be combined with --on: worker-start --item starts workers on this computer, where the item is. No effects were applied.",
-      { effectsApplied: false }
-    )
-  }
-  // A permission switch during preflight must not change the choice this start inherits.
-  const parentPermission =
-    startParams.on || startParams.terminal
-      ? undefined
-      : snapshotCoordinatorChatPermission(orchestrationCaller)
+  const { startParams, admission, parentPermission } = resolvePolicyStart(
+    input,
+    ctx,
+    !!startFollowUp
+  )
   const checked =
     startParams.origin !== undefined
       ? await checkedWorkerOrigin(startParams.origin, ctx, startFollowUp?.of)
@@ -117,6 +110,7 @@ export async function startWorker(
     return withLink(withRun(withKeepOpenDefault(runtime, params.worktree, placed)))
   }
   const receipt = await startLocalWorker({
+    admission,
     params: {
       ...linkedParams,
       timeoutMs: resolveWorkerStartReadinessTimeoutMs(params.timeoutMs)

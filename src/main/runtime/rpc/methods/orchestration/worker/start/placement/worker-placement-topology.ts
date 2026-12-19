@@ -1,3 +1,4 @@
+import { enforcing } from '../../../../../../orchestration/policy/worker-policy'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import type { RuntimeTerminalCreate } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import {
@@ -148,6 +149,13 @@ export async function createStructuredWorkerSessionForWorktree(args: {
         })
       )
     : requested
+  // Claude enabling Fast mode invalidates evidence for both model and effort.
+  if (enforcing() && args.agent === 'claude' && selection) {
+    if (selection.fastMode !== undefined && selection.fastMode !== 'false') {
+      throw new Error('Managed Claude worker requires Fast mode off.')
+    }
+    selection.fastMode = 'false'
+  }
   const support = agentChatPermissionModes(args.agent)
   const inheritedMode = workerChatPermissionMode(args.parentPermission, args.agent, settings)
   // Auto its agent turns out not to offer on this account becomes Ask at first start.

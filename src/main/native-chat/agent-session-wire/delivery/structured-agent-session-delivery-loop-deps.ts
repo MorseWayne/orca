@@ -1,3 +1,4 @@
+import type { WorkerSelectionDeps } from '../options/worker-selection-lock'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { UnsentSendHold } from '../../agent-session-journal/queued-messages/journal-unsent-send-hold'
@@ -86,6 +87,7 @@ export type StructuredAgentSessionDeliveryLoopDeps = {
   stopping: (sessionId: string) => Promise<boolean>
   now: () => number
   acquireAborts: Pick<StructuredAgentSessionAcquireAborts, 'begin'>
+  workerSelectionLock?: WorkerSelectionDeps['workerSelectionLock']
   recordRanOptions?: StructuredAgentSessionRanRecorder
   turnContext?: StructuredAgentSessionTurnContext | undefined
   /** Snapshots the workspace before a new top-level turn starts so rewind can restore files. */

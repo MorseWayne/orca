@@ -1,0 +1,141 @@
+name: Worker policy validation
+on:
+  push:
+    branches: [dev/runtime-worker-policy]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/dev/runtime-worker-policy'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tc:cli
+      - run: pnpm tc:node
+      - run: pnpm tc:web
+      - run: pnpm test worker-policy-preview.test.ts main-window-updater.test.ts src/main/runtime/orchestration/policy WorkerRoutes.test.tsx lazy-rpc-method-registry.test.ts worker-model-option-seed.test.ts worker-retry-launch-handler.test.ts remote-owned-route.test.ts federation-attach-agent-check.test.ts --maxWorkers=2
+      - run: pnpm run build:cli
+      - run: pnpm run build:electron-vite
+
+  linux-server:
+    if: github.ref == 'refs/heads/dev/runtime-worker-policy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_ORCAD_STANDALONE_BUN: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+      - uses: ./.github/actions/build-mobile-web-bundle
+      - name: Prepare the upstream terminal host toolchain
+        run: rustup target add x86_64-unknown-linux-musl
+      - run: pnpm build:orcad-template --targets linux-x64-glibc
+      - name: Assemble the headless policy build
+        run: bash config/scripts/orcad-distribution/server-artifact/worker-policy-server.sh pack
+      - name: Extract, start on loopback, pair and create a terminal
+        timeout-minutes: 10
+        run: bash config/scripts/orcad-distribution/server-artifact/worker-policy-server.sh smoke
+      - uses: actions/upload-artifact@v7
+        with:
+          name: worker-policy-server-linux-x64-${{ github.sha }}
+          path: |
+            out/worker-policy-server/orca-server-linux-x64.tar.gz
+            out/worker-policy-server/orca-server-linux-x64.tar.gz.sha256
+            out/worker-policy-server/linux-server.zh.md
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
+
+  desktop-package:
+    if: github.ref == 'refs/heads/dev/runtime-worker-policy'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux
+            target: linux
+            runtime: electron
+          - os: windows-2022
+            platform: windows
+            target: win
+            runtime: node
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_CI_MAIN_SOURCEMAPS: '0'
+      ORCA_WINDOWS_SIGNING_PROVIDER: unsigned
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        id: deps
+        with:
+          native-runtime: ${{ matrix.runtime }}
+          persist-native-cache: 'false'
+      - uses: ./.github/actions/install-mobile-dependencies
+      - uses: ./.github/actions/prepare-windows-package-rust
+        if: runner.os == 'Windows'
+      - uses: ./.github/actions/prepare-wayland-clipboard
+        if: runner.os == 'Linux'
+      - if: runner.os == 'Windows'
+        run: pnpm run build:native && pnpm run verify:computer-native
+      - name: Stamp this checkout and build desktop assets
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node -p "'ORCA_LOCAL_BUILD_VERSION=' + require('./package.json').version + '-workerpolicy.g' + process.env.GITHUB_SHA" >> "$GITHUB_ENV"
+          pnpm run build:desktop:assets
+      - uses: ./.github/actions/prepare-native-runtime
+        if: runner.os == 'Windows'
+        with:
+          native-runtime: electron
+          node-version: ${{ steps.deps.outputs.node-version }}
+      - name: Build unsigned x64 desktop directory
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+        run: pnpm exec electron-builder --config config/worker-policy-desktop.cjs --${{ matrix.target }} dir --x64 --publish never
+      - name: Archive before launch, extract, verify CLI and Electron startup
+        timeout-minutes: 12
+        run: |
+          smoke=config/scripts/desktop-distribution/runtime-verification/worker-policy-desktop.mjs
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a node "$smoke"
+          else
+            node "$smoke"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: vars.ORCA_POLICY_DESKTOP_ARTIFACTS == 'true'
+        with:
+          name: worker-policy-desktop-${{ matrix.platform }}-x64-${{ github.sha }}
+          path: |
+            out/worker-policy-desktop/*.tar.gz
+            out/worker-policy-desktop/*.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0

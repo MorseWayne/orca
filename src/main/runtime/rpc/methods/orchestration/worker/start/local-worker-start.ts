@@ -1,3 +1,4 @@
+import { verifyHost } from '../../../../../orchestration/policy/admission'
 import { createLocalWorkerStartDispatch } from './local-worker-start-dispatch'
 import { resolveLocalWorkerStartLaunch } from './launch/worker-opencode-model-preflight'
 import { resolveDispatchCallerWorktreeId } from '../../orchestration-caller-workspace'
@@ -99,6 +100,16 @@ export async function startLocalWorker(args: LocalWorkerStartRequest): Promise<u
   })
   let { mode } = preflight
   const { launch, warning: retryLaunchWarning } = preflight
+  if (args.admission) {
+    await verifyHost(
+      runtime,
+      args.admission,
+      resolvedWorktree,
+      mode.mode,
+      agent,
+      launch.preferences
+    )
+  }
   if (followUp?.retainedChat) {
     await runtime.ensureStructuredAgentSessionHost()
   }
@@ -167,6 +178,17 @@ export async function startLocalWorker(args: LocalWorkerStartRequest): Promise<u
         retained && followUp && !terminal ? { ...followUp, reopen: retained.publish } : followUp
     })
     // New worktrees resolve host support after creation, so the final mode receipt may differ from preflight.
+    if (args.admission) {
+      const actual = placed.structuredSession?.options
+      const expected = args.admission.selected
+      if (
+        placed.mode.mode !== 'structured' ||
+        actual?.model !== expected.model ||
+        actual.effort !== expected.effort
+      ) {
+        throw new Error('Worker policy could not confirm session settings before delivery.')
+      }
+    }
     mode = placed.mode
     terminalHandle = placed.terminalHandle
     const { structuredSession, setupReceipt, worktree } = placed

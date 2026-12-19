@@ -1,3 +1,4 @@
+import { WorkerRoutes } from './WorkerRoutes'
 import type { BundledSkillPlan } from '../../../../../shared/skills/bundled/bundled-skill-plan'
 import { useCallback, useState } from 'react'
 import { OrchestrationSkillPromptDialog } from './OrchestrationSkillPromptDialog'
@@ -156,6 +157,7 @@ export function OrchestrationPane({
             updateSettings={updateSettings}
           />
         ) : null}
+        {showLocalRuntimeSettings ? <WorkerRoutes scope={hostScope} /> : null}
       </SettingsGroup>
 
       {/* COMPAT(wsl-bridge): removed when WSL runs as an orcad host. */}

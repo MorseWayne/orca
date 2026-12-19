@@ -1,3 +1,4 @@
+import { workerSelectionRefusal } from '../options/worker-selection-lock'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import { isAbortSignalReason } from '../../../../shared/concurrency/abort-signal-reason'
 import { isWorkspaceRestoreWaitTimeoutError } from '../../checkpoints/rewind-checkpoint-workspace-scope'
@@ -37,6 +38,23 @@ export async function dispatchSafely(
 ): Promise<AgentSessionDispatchOutcome> {
   const { admitFreshInput } = ctx
   try {
+    if (ctx.workerSelectionLock) {
+      const locked = workerSelectionRefusal(ctx, ctx.sessionId, {
+        provider: ctx.record()?.provider ?? '',
+        options: executionOptions
+      })
+      if (locked) {
+        return {
+          state: 'rejected',
+          ...agentSessionFailureWords(
+            agentSessionFailureFact('providerRejected', {
+              detail: providerDiagnosticOf(new Error(locked.refusal.message))
+            }),
+            { ...ctx.failureTextContext, surface: 'rejection' }
+          )
+        }
+      }
+    }
     const outcome = await ctx.adapter.dispatch({
       sessionId: ctx.sessionId,
       clientMessageId,

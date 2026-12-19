@@ -9,7 +9,9 @@ description: >-
   (such as Codex from Claude) or its own Orca workspace: "Have Codex (or
   Claude) review this and report back" means an Orca worker of that agent.
   Also use when you are a dispatched worker (a prompt with Task and Dispatch
-  IDs: ask, worker_done). Unless the user asks for Orca workers or a named
+  IDs: ask, worker_done). Under a managed Worker policy, decide whether
+  parallel work helps and use only Orca workers for any delegation.
+  Outside managed policy, unless the user asks for Orca workers or a named
   agent, searches, reads and research in your workspace stay with your own
   subagents, even in parallel. Use `orca-cli` to hand work off
   with nothing expected back ("hand off", "handover", "give this to another
@@ -23,6 +25,20 @@ If your prompt has a preamble with Task and Dispatch IDs, you are a worker:
 follow the preamble. To ask your coordinator, run `ask`, then end your turn;
 Orca wakes you with the answer. To hand work off with nothing back, use `orca-cli`.
 If asked, quote the settings line or report unknown. Never infer effort from numeric `reasoning_effort`.
+
+## Managed Worker policy
+
+When the host administrator has enabled enforcement, use this procedure
+instead of the ordinary start recipe below. Do small, tightly coupled or
+sensitive work yourself. Split independent work when the handoff is worthwhile.
+Keep one root Task for the user request. Use run-create and task-create, then
+task-create --parent for each independent part. Give each a clear deliverable
+and separate write scope. Use orchestration worker-start --environment local
+--task <child_id> --role <approved_role> --worktree current from your local chat.
+Use the roles the administrator provided. Do not assume a provider or override
+model settings. Keep coordinating, check the results and reconcile conflicts.
+If refused, report the reason or finish the work yourself. Do not switch to
+native delegation, another server, a shell agent or an untracked handoff.
 
 ## Recipe
 

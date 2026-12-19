@@ -1,3 +1,6 @@
+import { reopenSettledAdoptedTask } from './reopen-adopted-task'
+import type { Admission } from '../../policy/worker-policy'
+import { reserveWorker } from '../../policy/admission'
 import type { DispatchContextRow, TaskRow, WorkerDispatchRow } from '../orchestration-records'
 import { OrchestrationError } from '../../orchestration-error'
 import { ensureMutationReceiptCapacity } from '../mutation-receipts/mutation-receipt-capacity'
@@ -27,6 +30,7 @@ import { RETAINED_CHAT_BEFORE_BRIEF_STAGE } from './restart-cut-worker-start'
 export function createStartingWorkerDispatch(
   this: OrchestrationDb,
   params: {
+    admission?: Admission
     taskId?: string
     taskSpec?: string
     /** The paired coordinator's ID for this Task: an existing one is reopened, else the new one takes it. */
@@ -194,13 +198,23 @@ export function createStartingWorkerDispatch(
       ...earlierDispatches.filter((row) => row.run_id === task.run_id),
       retryRemoteEarlier
     ])
+    const depth = this.resolveChildDispatchDepth(params.creator, params.maxDepth)
+    const policy = reserveWorker(
+      this,
+      params.admission,
+      task,
+      creatorDispatchId,
+      depth,
+      params.runtimeEpoch,
+      params.retryOf
+    )
     insertStartingDispatchContextRow(this.db, {
       id,
       runId: task.run_id,
       taskId: task.id,
       contractVersion: CURRENT_CONTRACT_VERSION,
       launchTokenHash: params.launchTokenHash ?? null,
-      depth: this.resolveChildDispatchDepth(params.creator, params.maxDepth),
+      depth,
       retryOfDispatchId: params.retryOf ?? null,
       priorFailures,
       creatorDispatchId,
@@ -224,7 +238,15 @@ export function createStartingWorkerDispatch(
            dispatch_id, runtime_epoch, state, stage, start_options
          ) VALUES (?, ?, 'starting', 'accepted', ?)`
       )
-      .run(id, params.runtimeEpoch ?? null, JSON.stringify(params.startOptions))
+      .run(
+        id,
+        params.runtimeEpoch ?? null,
+        JSON.stringify(
+          policy
+            ? { ...(typeof params.startOptions === 'object' ? params.startOptions : {}), policy }
+            : params.startOptions
+        )
+      )
     if (retained) {
       const { authority } = retained
       this.prepareStartingWorkerAuthority({
@@ -287,31 +309,4 @@ export function attachWorkerDispatchStart(ctor: { prototype: object }): void {
   Object.assign(ctor.prototype, {
     createStartingWorkerDispatch
   })
-}
-
-/** A Task its paired coordinator reopened gets a new attempt here once its latest attempt settled. */
-function reopenSettledAdoptedTask(
-  db: OrchestrationDb,
-  task: TaskRow,
-  runId: string | undefined
-): void {
-  if (task.run_id !== runId) {
-    throw taskNotFoundError(`Task ${task.id} was not found in Run ${runId ?? ''}.`, {
-      taskId: task.id
-    })
-  }
-  const latest = db.getDispatchContext(task.id)
-  const worker = latest ? db.getWorkerDispatch(latest.id) : undefined
-  const settled = worker
-    ? ['succeeded', 'failed', 'stopped', 'abandoned'].includes(worker.state)
-    : !latest || ['completed', 'failed', 'circuit_broken'].includes(latest.status)
-  // A pending Task still waits on its dependencies; the ordinary promotion readies it.
-  if (settled && task.status !== 'ready' && task.status !== 'pending') {
-    transitionLifecycleWithDb(db.db, {
-      entity: 'task',
-      id: task.id,
-      from: task.status,
-      to: 'ready'
-    })
-  }
 }

@@ -30,6 +30,26 @@ describe('worker-start --item --on', () => {
   })
   afterEach(() => db.close())
 
+  it('refuses managed forwarding before looking up a server', async () => {
+    vi.stubEnv('ORCA_WORKER_POLICY_MODE', 'enforce')
+    try {
+      const input = { from: 'term_bot', spec: 'work', on: 'Windows', agent: 'codex' }
+      await expect(
+        routeRemoteOwnedCall(
+          runtime,
+          eraseRpcMethods(ORCHESTRATION_WORKER_START_METHODS)[0]!,
+          { id: 'r2', authToken: '', method: 'orchestration.workerStart', params: input },
+          input,
+          ctx
+        )
+      ).rejects.toThrow('remote_start')
+      expect(resolveServer).not.toHaveBeenCalled()
+      expect(callServer).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('stays local without asking the paired server', async () => {
     const routed = await routeRemoteOwnedCall(
       runtime,

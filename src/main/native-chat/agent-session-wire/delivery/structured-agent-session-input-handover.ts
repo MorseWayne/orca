@@ -22,6 +22,7 @@ import {
 } from './structured-agent-session-handover'
 import {
   assertStructuredAgentSessionInputReady,
+  neverReachedAgent,
   rejectUnreadyInput,
   settleRestartSelection
 } from './structured-agent-session-input-readiness'
@@ -34,10 +35,6 @@ import {
 import { structuredAgentSessionEndedChildFailure } from '../termination/structured-agent-session-ended-child-failure'
 import { sameProviderChild } from '../host/structured-agent-session-provider-child'
 import { previousExitUnverifiableRefusal } from '../termination/structured-agent-session-child-close'
-
-const neverReachedAgent = () => ({
-  failure: agentSessionFailureFact('restartFailed', { neverReachedAgent: true })
-})
 
 type StartFailure = NonNullable<Awaited<ReturnType<typeof startThatFailedWhileQueued>>>
 
@@ -301,6 +298,7 @@ export async function beginStructuredAgentSessionInputHandover(
           await deps.settleLeftovers?.(sessionId, owner)
         }
       },
+      workerSelectionLock: deps.workerSelectionLock,
       get recordRanOptions() {
         return recorder
       }

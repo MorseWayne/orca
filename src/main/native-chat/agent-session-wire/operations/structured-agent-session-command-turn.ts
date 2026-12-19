@@ -1,3 +1,4 @@
+import type { WorkerSelectionDeps } from '../options/worker-selection-lock'
 import { isStructuredAgentSessionStopNote } from '../../../../shared/agent-session/view/structured-agent-session-stop-note-identity'
 export {
   isStructuredAgentSessionStopNote,
@@ -128,6 +129,7 @@ export async function structuredAgentSessionCommandWasStopped(
 }
 
 export type StructuredAgentSessionCommandHandoverContext = {
+  workerSelectionLock?: WorkerSelectionDeps['workerSelectionLock']
   sessionId: string
   journal: AgentSessionJournal
   fence: number

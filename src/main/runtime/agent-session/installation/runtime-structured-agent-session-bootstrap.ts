@@ -1,3 +1,5 @@
+import { enforcing } from '../../orchestration/policy/worker-policy'
+import { activeSelection, observeSelection } from '../../orchestration/policy/acquisition'
 import { bindWorkerRuntime } from '../../orchestration/workers/launch/worker-runtime'
 import { crewChatStatusChange } from '../../orchestration/crew/crew-changes'
 import { resolveHostStructuredAgentLaunchEnvironment } from '../launch/structured-agent-launch-support'
@@ -216,6 +218,19 @@ export async function ensureRuntimeStructuredAgentSessionHost(
       conversationNaming: nameChat,
       onSessionTabHidden: (sessionId) => context.onStructuredSessionTabHidden(sessionId),
       queuedAgentMessageOwed: (sessionId, from) => context.structuredChatMailOwed(sessionId, from),
+      workerSelectionLock: (id) =>
+        enforcing()
+          ? activeSelection(context.getExistingOrchestrationDb(), workerDockSourceOfSession(id))
+          : undefined,
+      observeWorkerSelection: (id, observed) => {
+        if (enforcing()) {
+          observeSelection(
+            context.getExistingOrchestrationDb(),
+            workerDockSourceOfSession(id),
+            observed
+          )
+        }
+      },
       assertNoTerminalWriter: (record) => context.assertStructuredChatAcquireAdmissible(record),
       attentionDelivery: createStructuredAttentionMobileDelivery({
         readNotificationSettings: () => context.requireStore().getSettings().notifications,

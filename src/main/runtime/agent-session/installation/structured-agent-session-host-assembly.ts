@@ -161,6 +161,8 @@ export async function installOnJournal(
     ...(deps.launchTools ? { launchTools: deps.launchTools } : {}),
     isReadOnlySession: isReadOnly,
     ephemeralSession: isReadOnly,
+    workerSelectionLock: deps.workerSelectionLock,
+    observeWorkerSelection: deps.observeWorkerSelection,
     ...(deps.assertNoTerminalWriter ? { assertNoTerminalWriter: deps.assertNoTerminalWriter } : {}),
     ...(catalogOwner.modelCatalog ? { modelCatalog: catalogOwner.modelCatalog } : {})
   })

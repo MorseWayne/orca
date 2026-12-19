@@ -1,3 +1,4 @@
+import { enforcing, deny } from '../../../../orchestration/policy/worker-policy'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { dispatchAccess } from '../access/run-access-rules'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
@@ -58,6 +59,9 @@ export const ORCHESTRATION_DISPATCH_METHODS = [
       },
       { task }
     ) => {
+      if (enforcing() && !params.dryRun) {
+        deny('direct_dispatch_unverified')
+      }
       const db = runtime.getOrchestrationDb()
       const assigneeParty = params.to ? resolveDispatchAssigneeParty(params.to, db) : undefined
       const assignee = assigneeParty?.address

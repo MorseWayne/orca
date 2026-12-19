@@ -1,3 +1,7 @@
+import { canonicalOrcaSessionId } from '../../orchestration/addressing/session-lineage/canonical-orca-session-id'
+import { isOrcaSessionId } from '../../../../shared/agent-session/identity/orca-session-address'
+import { enforcing } from '../../orchestration/policy/worker-policy'
+import { verifyWorkerAcquisition } from '../../orchestration/policy/acquisition'
 import {
   terminalLaunchFacts,
   type TerminalLaunchResult
@@ -77,6 +81,17 @@ export abstract class OrcaRuntimeWithStructuredSessionCliWriterHost extends Orca
   }
 
   protected async assertStructuredChatAcquireAdmissible(record: AgentSessionRecord): Promise<void> {
+    if (enforcing()) {
+      const db = this.getOrchestrationDb()
+      verifyWorkerAcquisition(
+        db,
+        isOrcaSessionId(record.sessionId)
+          ? canonicalOrcaSessionId(record.sessionId)
+          : record.sessionId,
+        this.getRuntimeId(),
+        record
+      )
+    }
     const head = record.providerHandleChain.at(-1)
     const key = head ? recordConversationKey(record, head) : null
     if (

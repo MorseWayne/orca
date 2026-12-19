@@ -5,7 +5,7 @@ import type { BrowserWindow } from 'electron'
 import { createDetachedNativeSettingsProjection } from '../../core-desktop/native-settings-projection'
 
 const loadUpdaterService = vi.fn<() => Promise<unknown>>(() => new Promise<never>(() => {}))
-const electronApp = Object.assign(new EventEmitter(), { getVersion: () => '1.0.0' })
+const electronApp = Object.assign(new EventEmitter(), { getVersion: (): string => '1.0.0' })
 
 const fromPartition = vi.fn()
 vi.mock('electron', () => ({ app: electronApp, session: { fromPartition } }))
@@ -29,6 +29,21 @@ describe('scheduleMainWindowAutoUpdaterSetup', () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('blocks both scheduled and manual preview updates', async () => {
+    const version = vi
+      .spyOn(electronApp, 'getVersion')
+      .mockReturnValue(`1.4.214-workerpolicy.g${'a'.repeat(40)}`)
+    try {
+      await scheduleForShownWindow()
+      await vi.advanceTimersByTimeAsync(20000)
+      const { ensureAutoUpdaterConfigured } = await import('./main-window-updater')
+      await expect(ensureAutoUpdaterConfigured()).rejects.toThrow('Updates disabled')
+      expect(loadUpdaterService).not.toHaveBeenCalled()
+    } finally {
+      version.mockRestore()
+    }
   })
 
   async function scheduleForShownWindow(): Promise<EventEmitter> {
