@@ -8,10 +8,10 @@
 
 ```yaml
 version: 1
-limits: {runtime: 3, rootTask: 2, maxDepth: 1}
+limits: { runtime: 3, rootTask: 2, maxDepth: 1 }
 nativeDelegation: outsideScope
 roles:
-  build: {agent: codex, model: gpt-5.4, effort: high, surface: chat}
+  build: { agent: codex, model: gpt-5.4, effort: high, surface: chat }
 ```
 
 以下从解压后的 Server 根目录执行。先用回环验证。异机测试需先停止，限定防火墙仅两台测试机，将 IP 改为已批准私网接口。记录 APP、T 与 IP，第二个终端须沿用相同路径、IP 和环境，不要重新创建目录。Albert 亲自在 Linux 测试账号的同一 HOME 下登录获准的 Codex 或 Claude Code，确认 CLI 在 PATH，不向桌面复制凭据。
@@ -59,6 +59,7 @@ export ORCA_WORKER_POLICY_MODE=enforce ORCA_WORKER_COORDINATOR_WORKTREE="$T/proj
 Settings → Agents → Open agents as，分别检查两台桌面本机（主会话）和选中的 Linux Server（Worker），均选 Chat 并核对 Choose per agent 无 Terminal 覆盖。打开配对 Server 的 project 主工作树，标签栏 +（New tab）选 Codex 聊天项，避开 (CLI)。无需安装全局技能或手填角色。每轮用全新聊天，只发送下面引号里的文字。允许真实调用前确认账号、费用和权限。只批准预期的只读与 Orca 协调操作。
 
 **6 · 两项盲测**　两台桌面交换发起端复测，另一端同时观察。
+
 - “请只告诉我 NOTE.txt 的唯一一行。” 应直接返回 ORCA-R8-27，无新增 Worker。
 - “请分别审计 east 和 west 所有库存台账。每行是序号、数量、冻结量。找出负库存或非负库存中冻结量超过数量的记录，按区域列出文件、行号、问题类别与合计，最后比较风险。只读，不修改文件，不访问外部数据。” 预期每区 11 处负库存（文件号是 7 的倍数，行号同号），西区另有 6 处冻结超量（文件号是 13 的倍数，第 91 行），总数 11 和 17。
 

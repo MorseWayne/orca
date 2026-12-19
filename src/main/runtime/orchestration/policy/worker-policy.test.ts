@@ -46,8 +46,8 @@ describe('worker policy', () => {
     ).toBe('native_delegation_unverified')
   })
   it.each([
-    source + 'version: 1',
-    source + 'extra: 2',
+    `${source  }version: 1`,
+    `${source  }extra: 2`,
     source.replace('runtime: 5', 'runtime: -1'),
     source.replace('rootTask: 2', 'rootTask: &r 2, run: *r'),
     source.replace(

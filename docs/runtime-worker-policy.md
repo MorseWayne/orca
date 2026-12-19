@@ -6,10 +6,10 @@ Example values only. Replace them with choices supported on the execution host.
 
 ```yaml
 version: 1
-limits: {runtime: 5, rootTask: 2, maxDepth: 1}
+limits: { runtime: 5, rootTask: 2, maxDepth: 1 }
 nativeDelegation: outsideScope
 roles:
-  build: {agent: codex, model: gpt-5.4, effort: high, surface: chat}
+  build: { agent: codex, model: gpt-5.4, effort: high, surface: chat }
 ```
 
 ## Enforce on one trusted Runtime
@@ -102,21 +102,21 @@ environment. The editor requires its own opt-in, off by default.
 
 ### Prepare a dedicated test host
 
-* Use a non-root, native Linux standalone server and a dedicated group with
+- Use a non-root, native Linux standalone server and a dedicated group with
   read-only access to the policy. Keep the admin account, trusted binaries,
   environment and storage separate from agent and Runtime access.
-* An administrator must provision a root-owned /etc/orca directory, mode 0750,
+- An administrator must provision a root-owned /etc/orca directory, mode 0750,
   and two regular root-owned files with the dedicated group and mode 0640.
   Use /etc/orca/worker-policy.yaml for a valid v1 policy with 1–128 roles,
   and /etc/orca/worker-policy.id for a unique 32-character lowercase hex ID
   generated from 16 random bytes. Never clone this ID across hosts.
   No symlinks, extra hard links, writable ancestors or untrusted ACLs.
-* In this server's trusted launch environment set ORCA_WORKER_ROUTE_EDITOR=enabled,
+- In this server's trusted launch environment set ORCA_WORKER_ROUTE_EDITOR=enabled,
   ORCA_WORKER_POLICY_FILE=/etc/orca/worker-policy.yaml and choose the existing
   ORCA_WORKER_POLICY_MODE (audit or enforce). Restart the isolated test host.
   No client-provided paths, implicit migration or policy creation. Other paths
   remain usable by the original policy engine without this editor.
-* Select the saved Linux server in Settings → Orchestration. Check its identity.
+- Select the saved Linux server in Settings → Orchestration. Check its identity.
   Use Browse server workspaces, choose a server-local workspace, then
   list the selected agent's models. The same preflight as the workspace CLI
   checks the host, path and installed agent before consulting its account.
@@ -189,15 +189,15 @@ range is `7be0654dd0..0f715ad788`. Use `git diff --name-status 7be0654dd0 0f715a
 for the complete original file list, including tests and generated guides.
 The paths below use `policy/` for `src/main/runtime/orchestration/policy/`.
 
-| Original commits | Code to review on each release update | Regression check |
-| --- | --- | --- |
-| `f91eeaefe3`, `ae5d27bccf` | `policy/worker-policy.ts`, `policy/admission.ts`, CLI role parsing and dispatch reservations | Verify YAML audit and enforcement, capacity, retries, depth and remote refusals. |
-| `2f72fecf7b`, `57a15466e6` | Native Chat delivery and `worker-selection-lock.ts` | Check model and effort locks, Claude Fast mode and recovery in the admission and host option tests. |
-| `f216c5cfe6` | `policy/codex-thread-evidence.ts` | Keep the evidence prototype separate from enforcement. Missing trusted evidence must still block `disabledRequired`. |
-| `9f07b3faca`, `6aeca27c7c` | `WorkerRoutes.tsx`, `WorkerRouteCatalog.tsx`, `policy/route-*.ts` | Check server catalog selection, draft expiry, stale versions and independent local approval. |
-| `9b1c7718bc`, `45c3068f30` | Paired desktop profiles, session subscriptions and journal shutdown in test fixtures | Run the paired profile, reader and host option tests. Verify both real desktops separately. |
-| `3fbc7f21c7`, `1a634dd2ce` | `worker-policy-local-build.yml`, `worker-policy-server.sh`, `worker-policy-desktop.mjs`, preview profile and updater | Check isolation, startup, artifact upload conditions and matching source commits. |
-| `0f715ad788` | `policy/coordinator.ts` and structured agent launch instructions | Check caller binding and repeat both ordinary prompts in fresh chats using `worker-policy-acceptance.zh.md`. |
+| Original commits           | Code to review on each release update                                                                                | Regression check                                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `f91eeaefe3`, `ae5d27bccf` | `policy/worker-policy.ts`, `policy/admission.ts`, CLI role parsing and dispatch reservations                         | Verify YAML audit and enforcement, capacity, retries, depth and remote refusals.                                     |
+| `2f72fecf7b`, `57a15466e6` | Native Chat delivery and `worker-selection-lock.ts`                                                                  | Check model and effort locks, Claude Fast mode and recovery in the admission and host option tests.                  |
+| `f216c5cfe6`               | `policy/codex-thread-evidence.ts`                                                                                    | Keep the evidence prototype separate from enforcement. Missing trusted evidence must still block `disabledRequired`. |
+| `9f07b3faca`, `6aeca27c7c` | `WorkerRoutes.tsx`, `WorkerRouteCatalog.tsx`, `policy/route-*.ts`                                                    | Check server catalog selection, draft expiry, stale versions and independent local approval.                         |
+| `9b1c7718bc`, `45c3068f30` | Paired desktop profiles, session subscriptions and journal shutdown in test fixtures                                 | Run the paired profile, reader and host option tests. Verify both real desktops separately.                          |
+| `3fbc7f21c7`, `1a634dd2ce` | `worker-policy-local-build.yml`, `worker-policy-server.sh`, `worker-policy-desktop.mjs`, preview profile and updater | Check isolation, startup, artifact upload conditions and matching source commits.                                    |
+| `0f715ad788`               | `policy/coordinator.ts` and structured agent launch instructions                                                     | Check caller binding and repeat both ordinary prompts in fresh chats using `worker-policy-acceptance.zh.md`.         |
 
 For the next update, branch from the fork's `main` into a temporary `sync/*`
 branch and merge the selected official release tag. Compare the resulting
