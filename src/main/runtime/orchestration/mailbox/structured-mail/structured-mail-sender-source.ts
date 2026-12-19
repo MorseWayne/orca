@@ -19,7 +19,6 @@ import type { WorkerIdentity } from '../../workers/identity/worker-identity'
 import type { BotItemOwner } from '../../../../../shared/bots/bot-item-owner'
 import {
   createRunSenderCache,
-  mailNoticeMessage,
   orcaStartOutcome,
   recordedWorker,
   reportFact,
@@ -261,7 +260,13 @@ export function structuredMailBatchSource(input: StructuredMailSourceInput): {
             message: 'mail-notice',
             mailbox: input.mailboxHandle,
             dispatchId: input.dispatchId,
-            messages: [mailNoticeMessage(entry.message)],
+            messages: [
+              {
+                messageId: entry.message.id,
+                runId: entry.message.run_id,
+                from: entry.message.from_handle
+              }
+            ],
             ...(input.itemOwner ? { itemOwner: input.itemOwner } : {})
           }
         }
@@ -275,7 +280,11 @@ export function structuredMailBatchSource(input: StructuredMailSourceInput): {
       message: 'mail-notice',
       mailbox: input.mailboxHandle,
       dispatchId: input.dispatchId,
-      messages: input.batch.map(mailNoticeMessage),
+      messages: input.batch.map((message) => ({
+        messageId: message.id,
+        runId: message.run_id,
+        from: message.from_handle
+      })),
       ...(input.itemOwner ? { itemOwner: input.itemOwner } : {})
     }
   }

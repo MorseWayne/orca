@@ -11,11 +11,11 @@ import { readTerminalWaitText } from './terminal-wait-tail-state'
 import { evaluateTuiIdle } from './tui-idle-evidence'
 import { AntigravityMailAnnouncementDismissals } from './antigravity-mail-announcement-dismiss'
 import {
-  StatuslessAgentDiscoveryRetries,
-  hasQuietStatuslessComposer,
+  AntigravityDiscoveryRetries,
+  hasQuietAntigravityComposer,
   isStatuslessPty,
-  prepareStatuslessMailForDelivery
-} from './statusless-agent-mail-readiness'
+  prepareAntigravityMailForDelivery
+} from './antigravity-mail-readiness'
 import {
   mergeDeferredReservedTypesByMailbox,
   type DeferredReservedTypesByMailbox
@@ -40,7 +40,7 @@ export type DeliveryRefusal = MailboxDeliveryHold | 'no-terminal' | null
 
 export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithBindPtyIncarnationHandle {
   private readonly deliveryRecheckReservedByPtyId = new Map<string, Reserved | undefined>()
-  private readonly statuslessDiscoveryRetries = new StatuslessAgentDiscoveryRetries()
+  private readonly antigravityDiscoveryRetries = new AntigravityDiscoveryRetries()
   private readonly antigravityMailDismissals = new AntigravityMailAnnouncementDismissals(this)
 
   protected resolvePtyExitWaiters(pty: RuntimePtyWorktreeRecord, ptyId: string): void {
@@ -104,7 +104,7 @@ export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithB
           this.orchestrationMailboxOwner.resolve(terminal, handle, { routeDirectMail: false }) ??
           handle
         const reservedByMailbox = new Map([[mailboxHandle, reservedTypes]])
-        prepareStatuslessMailForDelivery(terminal.ptyId, this.statuslessMailAdmissionDeps(), {
+        prepareAntigravityMailForDelivery(terminal.ptyId, this.antigravityMailAdmissionDeps(), {
           freshTrigger: true,
           reservedByMailbox,
           onIdentified: (merged) => this.deliverPendingMessagesForPty(terminal.ptyId, merged)
@@ -119,7 +119,7 @@ export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithB
   protected deliverPendingMessagesForPty(ptyId: string, reservedByMailbox?: Reserved): void {
     // A PTY edge (title/exit-disproof) retries parked mail without lifting its parked reservations.
     const effectiveReserved = reservedByMailbox ?? this.deliveryRecheckReservedByPtyId.get(ptyId)
-    prepareStatuslessMailForDelivery(ptyId, this.statuslessMailAdmissionDeps(), {
+    prepareAntigravityMailForDelivery(ptyId, this.antigravityMailAdmissionDeps(), {
       freshTrigger: false,
       reservedByMailbox: effectiveReserved,
       onIdentified: (merged) => this.deliverPendingMessagesForPty(ptyId, merged)
@@ -151,7 +151,7 @@ export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithB
     )
   }
 
-  private statuslessMailAdmissionDeps() {
+  private antigravityMailAdmissionDeps() {
     return {
       getPty: (ptyId: string) => this.ptysById.get(ptyId),
       getController: () => this.ptyController,
@@ -175,7 +175,7 @@ export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithB
         }),
       armDeliveryRecheck: (ptyId: string, reserved?: Reserved) =>
         this.armDeliveryRecheck(ptyId, reserved),
-      discoveryRetries: this.statuslessDiscoveryRetries,
+      discoveryRetries: this.antigravityDiscoveryRetries,
       dismissals: this.antigravityMailDismissals
     }
   }
@@ -187,7 +187,7 @@ export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithB
       this.deliveryRecheckTimersByPtyId.delete(ptyId)
     }
     this.deliveryRecheckReservedByPtyId.delete(ptyId)
-    this.statuslessDiscoveryRetries.reset(ptyId)
+    this.antigravityDiscoveryRetries.reset(ptyId)
   }
 
   protected override armDeliveryRecheck(ptyId: string, reserved?: Reserved): void {
@@ -258,7 +258,7 @@ export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithB
       (isMailboxTerminalTakingInput(t) ||
         (pty &&
           isStatuslessPty(pty) &&
-          hasQuietStatuslessComposer(pty, this.statuslessMailAdmissionDeps())))
+          hasQuietAntigravityComposer(pty, this.antigravityMailAdmissionDeps())))
     )
     const refusal = t ? this.deliveryRefusal(t.ptyId) : null
     return classifyTerminalMailboxHold(t, notRead, refusal, opts?.immediate === true, takingInput)

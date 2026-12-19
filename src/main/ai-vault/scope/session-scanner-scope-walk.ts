@@ -84,7 +84,7 @@ export async function scanInScopeSessions(args: ScopeScanArgs): Promise<AiVaultS
   }
   const candidates: SessionFileCandidate[] = []
   const scopeOnly = scopeOnlyScan(args.options)
-  const inScope = createAiVaultScopeCwdMatcher(scopePaths)
+  const inScope = scopeOnly ? createAiVaultScopeCwdMatcher(scopePaths) : null
   const workload = aiVaultScanWorkload(args.options.signal)
   for (const inventory of args.prepared.buckets) {
     const files = await selectCwdBucketFiles(inventory, {
@@ -130,8 +130,7 @@ export async function scanInScopeSessions(args: ScopeScanArgs): Promise<AiVaultS
           signal: args.options.signal,
           settled: (candidate, parsed) => workload?.settle(candidate, 'bucket', parsed),
           // Unverified bucket files are placed by their parsed cwd.
-          admitSession: (session) =>
-            (!scopeOnly && session.agent !== 'claude') || aiVaultSessionInScope(inScope, session),
+          admitSession: inScope ? (session) => aiVaultSessionInScope(inScope, session) : undefined,
           onSessionFound: args.onSessionFound
         })
   const walked = await walkInScopeSessions({ ...args, alreadyParsedFilePaths }, scopePaths).finally(

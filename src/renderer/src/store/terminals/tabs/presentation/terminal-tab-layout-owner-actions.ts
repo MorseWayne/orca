@@ -9,11 +9,7 @@ import {
   sendTabChangeToLayoutOwner,
   type TabChange
 } from './tab-change-through-layout-owner'
-import {
-  findColorableUnifiedTab,
-  findRenamableUnifiedTab,
-  indexRenamableUnifiedTabs
-} from './renamable-unified-tab'
+import { findRenamableUnifiedTab, indexRenamableUnifiedTabs } from './renamable-unified-tab'
 import { captureStructuredChatRename } from '@/runtime/native-chat/naming/structured-chat-rename-action'
 import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 
@@ -37,14 +33,8 @@ export function routeTerminalTabChangesThroughLayoutOwner(
   actions: RoutedActions,
   get: TerminalStoreGet
 ): RoutedActions {
-  const route = (
-    tabId: string,
-    change: TabChange,
-    local: () => void,
-    shown?: () => void,
-    resolveTab?: typeof findRenamableUnifiedTab
-  ): void => {
-    sendRenamableTabChangeToLayoutOwner(get(), tabId, change, local, { shown }, resolveTab)
+  const route = (tabId: string, change: TabChange, local: () => void, shown?: () => void): void => {
+    sendRenamableTabChangeToLayoutOwner(get(), tabId, change, local, { shown })
   }
   // The tab bar's own rename and color count as a use of terminal tabs, as the window's action does.
   const recordTabsInteraction = (): void => {
@@ -140,8 +130,7 @@ export function routeTerminalTabChangesThroughLayoutOwner(
         tabId,
         (id) => ({ type: 'setTabProps', tabId: id, color }),
         () => actions.setTabColor(tabId, color, opts),
-        opts?.recordInteraction === false ? undefined : recordTabsInteraction,
-        findColorableUnifiedTab
+        opts?.recordInteraction === false ? undefined : recordTabsInteraction
       ),
     setAiVaultTabTitle: (tabId, title) => {
       const current = terminalTab(get(), tabId)?.aiVaultTitle ?? null

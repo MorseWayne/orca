@@ -8,14 +8,15 @@ import {
   isQuietConnectFailure,
   WslOrcadConnectionSupersededError,
   WslOrcadLaunchDeferredError,
-  joinUnlessRefused,
-  wslConnectFailureStatus
+  joinUnlessRefused
 } from './wsl-orcad-connection-errors'
 import type { WslHostUpdateIntent } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
+import { errorMessage } from '../../../shared/errors/error-message'
 import { parsePairingCode } from '../../../shared/remote-runtime/pairing/pairing'
 import type { PairingOffer } from '../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import type { StartedPortForward } from '../../ssh/port-forwarding/ssh-port-forward-provider'
 import {
+  wslConnectFailedStatus,
   wslAddProgressReporter,
   type WslOrcadConnectionStatus
 } from './wsl-orcad-connection-status'
@@ -100,7 +101,9 @@ export class WslOrcadConnectionManager {
     const operation = this.connect(name, key, options, status).catch((error: unknown) => {
       // Liveness owns reconnect status; superseded and no-boot-refused connects publish nothing.
       if (!options.status && !isQuietConnectFailure(error)) {
-        this.dependencies.onChange?.(name, this.get(name), wslConnectFailureStatus(error))
+        const deferral = error instanceof WslOrcadLaunchDeferredError ? error.launch : null
+        const failed = wslConnectFailedStatus(errorMessage(error), deferral)
+        this.dependencies.onChange?.(name, this.get(name), failed)
       }
       throw error
     })

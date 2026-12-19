@@ -228,13 +228,7 @@ async function launchOverTransport(
       await pruneSupersededOrcadCandidates(slot, context.serverTarget, deployed.fullVersion)
       return { ...(await readyLaunch(serving)), deferredUpdate }
     }
-    const launchBlocked = incumbent?.launchBlocked
-    return {
-      outcome: 'deferred',
-      distro: name,
-      ...deferredUpdate,
-      ...(launchBlocked ? { launchBlocked } : {})
-    }
+    return { outcome: 'deferred', distro: name, ...deferredUpdate }
   }
   clearOrcadUpdateFailedThisLaunch(failureHost)
   options.onStage?.('connecting')

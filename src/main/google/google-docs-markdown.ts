@@ -1,7 +1,6 @@
 // Markdown to Docs edits, for `orca docs append` (the Docs API takes no Markdown): headings, bullet
 // and numbered lists, bold, italic, code and links. Tables and quotes go in as plain lines.
 
-import { createMarkdownFenceTracker } from '../../shared/markdown/markdown-fence-scanner'
 import { GLOB_DOUBLE_STAR_PATTERN } from '../../shared/markdown/markdown-glob-stars'
 import { codeSpanEnds, matchLinkDestination } from './google-docs-markdown-scan'
 
@@ -121,7 +120,7 @@ export function markdownToDocText(markdown: string): MarkdownText {
   const spans: Span[] = []
   const out: string[] = []
   let length = 0
-  const fence = createMarkdownFenceTracker()
+  let inCode = false
   // A soft-wrapped line continues the paragraph above it.
   let open = false
   const push = (line: string, style: Omit<Paragraph, 'start' | 'end'> = {}, raw = false) => {
@@ -136,13 +135,8 @@ export function markdownToDocText(markdown: string): MarkdownText {
     }
   }
   for (const line of lines) {
-    const trimmed = line.trim()
-    const inCode = fence.insideFence
-    if (!inCode || /^\s*(?:`{3,}|~{3,})[ \t]*$/.test(line)) {
-      // Docs accepts backticks at any indentation. Tildes follow the shared scanner.
-      fence.consume(trimmed.startsWith('```') ? trimmed : line.trimEnd())
-    }
-    if (inCode !== fence.insideFence) {
+    if (/^\s*```/.test(line)) {
+      inCode = !inCode
       open = false
       continue
     }
@@ -150,6 +144,7 @@ export function markdownToDocText(markdown: string): MarkdownText {
       push(line, {}, true)
       continue
     }
+    const trimmed = line.trim()
     const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed)
     const item = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line)
     if (

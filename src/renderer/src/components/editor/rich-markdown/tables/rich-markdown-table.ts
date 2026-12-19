@@ -16,11 +16,7 @@ function escapePlainCellPipes(markdown: string): string {
 
 // Why: the reader hides raw-source atoms in envelopes before rows split, so their pipes must not get a backslash.
 // Upstream tiptap main escapes every cell pipe, atoms included; recheck when upgrading @tiptap/extension-table.
-function renderCell(
-  markdown: string,
-  htmlSuperscriptLinks: boolean,
-  save: (value: string) => string
-): string {
+function escapeCellPipes(markdown: string, htmlSuperscriptLinks: boolean): string {
   let result = ''
   let plainStart = 0
   let codeSpans: MarkdownCodeSpanScanner | undefined
@@ -28,27 +24,17 @@ function renderCell(
   for (let i = 0; i < markdown.length; i += 1) {
     if (markdown[i] === '`') {
       codeSpans ??= createMarkdownCodeSpanScanner(markdown)
-      const end = codeSpans.findSpanEnd(i)
-      if (end === null) {
-        i = skipMarkdownBacktickRun(markdown, i) - 1
-        continue
-      }
-      result += escapePlainCellPipes(markdown.slice(plainStart, i)).replace(/\0/g, save)
-      result += escapePlainCellPipes(markdown.slice(i, end)).replace(/\0| {2,}|[^\S \r\n]/g, save)
-      plainStart = end
-      i = end - 1
+      i = (codeSpans.findSpanEnd(i) ?? skipMarkdownBacktickRun(markdown, i)) - 1
       continue
     }
     const atom = matchRawMarkdownAtomAt(markdown, i, atomScan)
     if (atom) {
-      result += (
-        escapePlainCellPipes(markdown.slice(plainStart, i)) + markdown.slice(i, atom.end)
-      ).replace(/\0/g, save)
+      result += escapePlainCellPipes(markdown.slice(plainStart, i)) + markdown.slice(i, atom.end)
       plainStart = atom.end
       i = atom.end - 1
     }
   }
-  return result + escapePlainCellPipes(markdown.slice(plainStart)).replace(/\0/g, save)
+  return result + escapePlainCellPipes(markdown.slice(plainStart))
 }
 
 const RichMarkdownTable = Table.extend({
@@ -73,25 +59,13 @@ const RichMarkdownTable = Table.extend({
 export function createRichMarkdownTable(htmlSuperscriptLinks: boolean) {
   // configure() first so extend() does not link this per-editor child onto the shared module extension.
   return RichMarkdownTable.configure({ resizable: false }).extend({
-    renderMarkdown(node, h) {
-      // Tiptap collapses whitespace before padding columns. Include literal NULs in the same order.
-      let original = ''
-      const save = (text: string) => {
-        original += text
-        return '\0'.repeat(text.length)
-      }
-      const table = renderTableToMarkdown(node, {
+    renderMarkdown: (node, h) =>
+      renderTableToMarkdown(node, {
         ...h,
         renderChildren: (nodes, separator) => {
           const markdown = h.renderChildren(nodes, separator)
-          return markdown.includes('|') ||
-            (markdown.includes('`') && /  |[^\S \r\n]/.test(markdown))
-            ? renderCell(markdown, htmlSuperscriptLinks, save)
-            : markdown.replace(/\0/g, save)
+          return markdown.includes('|') ? escapeCellPipes(markdown, htmlSuperscriptLinks) : markdown
         }
       })
-      let index = 0
-      return original ? table.replace(/\0/g, () => original[index++]) : table
-    }
   })
 }

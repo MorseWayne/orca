@@ -18,8 +18,7 @@ import {
   insertIpynbCell,
   moveIpynbCell,
   updateIpynbCellKind,
-  updateIpynbCellSources,
-  type NotebookSource
+  updateIpynbCellSources
 } from './ipynb-cell-mutations'
 import { parseIpynb, type IpynbCellKind, type ParsedIpynb } from './ipynb-parse'
 import {
@@ -87,20 +86,22 @@ export function useIpynbDocumentEditing({
   // Why: each drafted cell's source when typing began; a draft onto a cell changed elsewhere is refused.
   const draftBasesRef = useRef<Record<string, IpynbSourceDraftBase>>({})
   const draftGenerationRef = useRef<EditorDiscardGeneration | null>(null)
+  const parsedContentRef = useRef(content)
   const structuralFrameIdsRef = useRef<number[]>([])
   useLayoutEffect(() => {
     contentRef.current = content
+    parsedContentRef.current = content
     notebookRef.current = notebook
     onContentChangeRef.current = onContentChange
     onDirtyStateHintRef.current = onDirtyStateHint
   }, [content, notebook, onContentChange, onDirtyStateHint])
 
-  const latestNotebook = useCallback((): ParsedIpynb | null => {
-    if (notebookRef.current?.sourceText === contentRef.current) {
-      return notebookRef.current
+  const latestCells = useCallback(() => {
+    if (parsedContentRef.current === contentRef.current) {
+      return notebookRef.current?.cells ?? null
     }
     try {
-      return parseIpynb(contentRef.current)
+      return parseIpynb(contentRef.current).cells
     } catch {
       return null
     }
@@ -117,8 +118,7 @@ export function useIpynbDocumentEditing({
       draftBasesRef.current = {}
       return contentRef.current
     }
-    const latest = latestNotebook()
-    const cells = latest?.cells ?? []
+    const cells = latestCells() ?? []
     const discarded = draftGenerationRef.current?.discarded === true
     const rebase = discarded
       ? { updates: [], dropped: Object.keys(drafts), lostTyping: false }
@@ -141,7 +141,7 @@ export function useIpynbDocumentEditing({
     }
     draftBasesRef.current = nextBases
     const nextContent = updateIpynbCellSources(
-      latest ?? contentRef.current,
+      contentRef.current,
       rebase.updates.filter(({ index, source }) => source !== cells[index]?.source)
     )
     // Why: unchanged text is republished only to recompute dirty after this view's own typing.
@@ -150,7 +150,7 @@ export function useIpynbDocumentEditing({
       onContentChangeRef.current(nextContent)
     }
     return nextContent
-  }, [latestNotebook])
+  }, [fileId, latestCells])
 
   const queueSourceDraftCommit = useCallback((): void => {
     if (sourceCommitTimerRef.current !== null) {
@@ -250,9 +250,8 @@ export function useIpynbDocumentEditing({
   )
 
   const applyStructuralChange = useCallback(
-    (getNextContent: (latestContent: NotebookSource) => string): void => {
-      const text = flushSourceDrafts()
-      const latestContent = notebookRef.current?.sourceText === text ? notebookRef.current : text
+    (getNextContent: (latestContent: string) => string): void => {
+      const latestContent = flushSourceDrafts()
       onDeactivateEditor()
       requestStructuralFrame(structuralFrameIdsRef, () => {
         applyContent(getNextContent(latestContent))

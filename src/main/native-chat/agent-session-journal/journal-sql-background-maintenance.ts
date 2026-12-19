@@ -13,6 +13,7 @@ import { JournalMaintenanceIdleGate } from './journal-sql-maintenance-idle-gate'
 
 const MINUTE = 60_000
 const COMPACTION_INTERVAL = 6 * 60 * MINUTE
+const RECLAIM_STEPS_PER_TICK = 1024
 
 /** Idle conversion and periodic pruning share one owner; activity never blocks retired cleanup. */
 export class JournalSqlBackgroundMaintenance {
@@ -156,28 +157,27 @@ export class JournalSqlBackgroundMaintenance {
   private async runOrdinaryWork(): Promise<void> {
     if (this.periodic && !this.stopped.signal.aborted) {
       this.periodic = false
-      const generation = this.writer.mutationGeneration
-      this.idleGate.syncMutationGeneration(generation)
-      let periodicSweep = this.idleGate.needsSweep
+      this.idleGate.syncMutationGeneration(this.writer.mutationGeneration)
+      if (this.idleGate.needsSweep) {
+        this.sweep = true
+      }
       try {
-        const empty = await this.idleGate.runPeriodicPages(
+        await this.idleGate.runCompactionIfDue(
           this.writer,
-          (op, limit, onPage) => this.pages(op, limit, onPage),
+          (op) => this.pages(op),
           () => this.stopped.signal.aborted
         )
+        if (this.idleGate.needsReclaim) {
+          this.idleGate.recordReclaim(
+            await this.pages({ kind: 'page-reclaim' }, RECLAIM_STEPS_PER_TICK)
+          )
+        }
         await this.storedOutput.tick(this)
         await this.derivedJsonCleanup.tick((page, limit) => this.pages(page, limit))
-        // Reuse the writer's empty snapshot only for this tick, with no intervening writes.
-        const unchanged = generation !== undefined && generation === this.writer.mutationGeneration
-        if (empty && unchanged && this.retiredThrough === null) {
-          this.idleGate.recordSweep(false)
-          periodicSweep = false
-        }
       } catch (error) {
         this.idleGate.markDirty()
         this.report(error)
       }
-      this.sweep ||= periodicSweep
     }
     if (this.sweep && !this.stopped.signal.aborted) {
       this.sweep = false

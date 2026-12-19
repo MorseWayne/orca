@@ -108,7 +108,7 @@ export type WslOrcadConnectIntent = {
 export function wslConnectFailedStatus(
   reason: string,
   deferral: WslHostDeferredUpdate | null
-): Extract<WslOrcadConnectionStatus, { state: 'failed' }> {
+): WslOrcadConnectionStatus {
   if (!deferral) {
     return { state: 'failed', reason, terminals: 'unverifiable' }
   }

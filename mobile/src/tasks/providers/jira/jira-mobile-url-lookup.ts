@@ -23,7 +23,7 @@ export async function lookupJiraIssueByUrl(
       .request(client, { key: parsed.issueKey, siteId: site.id })
       .then((reply) => jiraIssueRead.interpret(reply))
       .catch(() => null)
-    if (issue && isResolvedJiraIssueMatch(site, issue)) {
+    if (issue && isResolvedJiraIssueMatch(parsed, site, issue)) {
       return issue
     }
   }

@@ -24,10 +24,6 @@ export type IpynbCell = {
 }
 
 export type ParsedIpynb = {
-  /** Mutations splice into this validated source using the raw index of each visible cell. */
-  readonly sourceText: string
-  readonly visibleIndices: readonly number[]
-  readonly nbformatMinor: number
   language: string
   cells: IpynbCell[]
 }
@@ -190,21 +186,12 @@ export function parseIpynb(content: string): ParsedIpynb {
   }
 
   const language = getPreferredLanguage(parsed)
-  const cells: IpynbCell[] = []
-  const visibleIndices: number[] = []
-  for (const [index, value] of parsed.cells.entries()) {
-    const cell = parseCell(value, language)
-    if (cell) {
-      cells.push(cell)
-      visibleIndices.push(index)
-    }
-  }
+  const cells = parsed.cells
+    .map((cell) => parseCell(cell, language))
+    .filter((cell): cell is IpynbCell => cell !== null)
 
   return {
     language,
-    cells,
-    sourceText: content,
-    visibleIndices,
-    nbformatMinor: typeof parsed.nbformat_minor === 'number' ? parsed.nbformat_minor : 0
+    cells
   }
 }

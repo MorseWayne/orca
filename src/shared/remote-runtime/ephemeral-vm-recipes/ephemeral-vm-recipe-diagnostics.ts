@@ -1,4 +1,3 @@
-import { isPrivateIpv6Address } from '../../network/private-ipv6-address'
 import { parsePairingCode } from '../pairing/pairing'
 
 import {
@@ -83,10 +82,7 @@ function isPublicInsecureWebSocketEndpoint(endpoint: string): boolean {
 }
 
 function isLocalOrPrivateHostname(hostname: string): boolean {
-  const normalized = hostname
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .replace(/\.$/, '')
+  const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, '')
   if (
     normalized === 'localhost' ||
     normalized.endsWith('.localhost') ||
@@ -94,7 +90,7 @@ function isLocalOrPrivateHostname(hostname: string): boolean {
   ) {
     return true
   }
-  if (normalized === '::1' || isPrivateIpv6Address(normalized)) {
+  if (normalized === '::1' || normalized.startsWith('fe80:') || normalized.startsWith('fd')) {
     return true
   }
   const ipv4 = normalized.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)

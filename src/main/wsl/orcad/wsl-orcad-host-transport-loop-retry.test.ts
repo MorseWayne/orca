@@ -1,5 +1,5 @@
 import { spawn as spawnChild } from 'node:child_process'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { PipedProcessSpawner } from '@orca/process-host/process-spec'
 import { execCommand } from '../../ssh/remote-exec/remote-exec-command'
 import { WSL_COMMAND_LOOP_ARGV0 } from '../execution/wsl-command-loop'
@@ -7,12 +7,6 @@ import { createWslOrcadHostTransport } from './wsl-orcad-host-transport'
 import { fenceTransportOnStop, openWslConnectStopFence } from './wsl-orcad-connect-stop-fence'
 import { WslDistroNotRunningError } from './wsl-orcad-connection-errors'
 import type { WslDistroGateNote } from '../discovery/wsl-background-distro-gate'
-import { _resetWslBackgroundStopFencesForTests } from './wsl-orcad-background-stop-fences'
-
-// A stop note's proof: the list read past it no longer names the distro (a terminate).
-vi.mock('./wsl-orcad-background-death-check', () => ({
-  confirmWslDistroRunsPastDeath: async () => 'stopped'
-}))
 
 const describeOnPosix = process.platform === 'win32' ? describe.skip : describe
 
@@ -20,7 +14,7 @@ const describeOnPosix = process.platform === 'win32' ? describe.skip : describe
  * A cold-booting distro: every loop wsl.exe outlasts its self-test, and other wsl.exe children run
  * their guest argv with the local sh. `onLoopSpawn` runs as a loop's wsl.exe starts.
  */
-function coldBootTransport(proven: boolean, onLoopSpawn: (attempt: number) => void = () => {}) {
+function coldBootTransport(onLoopSpawn: (attempt: number) => void = () => {}) {
   let clock = 0
   let note: (n: WslDistroGateNote) => void = () => {}
   const fence = openWslConnectStopFence('Ubuntu', (listener) => {
@@ -50,8 +44,7 @@ function coldBootTransport(proven: boolean, onLoopSpawn: (attempt: number) => vo
     base,
     fence,
     spawned,
-    // Proven: a running list omitted the distro. Unproven: a holder, link or loop ended.
-    stop: () => note({ kind: 'stopped', distro: 'Ubuntu', ...(proven ? { seen: true } : {}) }),
+    stop: () => note({ kind: 'stopped', distro: 'Ubuntu' }),
     setClock: (ms: number) => (clock = ms),
     dispose: () => {
       fence.dispose()
@@ -60,20 +53,13 @@ function coldBootTransport(proven: boolean, onLoopSpawn: (attempt: number) => vo
   }
 }
 
-describeOnPosix.each([
-  ['a proven stop', true],
-  ['an unproven stop note', false]
-])(
-  'WSL host transport loop self-test retry and the stop fence after %s',
+describeOnPosix(
+  'WSL host transport loop self-test retry and the stop fence',
   { timeout: 20_000 },
-  (_kind, proven) => {
-    beforeEach(() => {
-      _resetWslBackgroundStopFencesForTests()
-    })
-
+  () => {
     it('refuses the fallback wsl.exe when the distro stops during a retried self-test', async () => {
       let stopDuringRetry = (): void => {}
-      const cold = coldBootTransport(proven, (attempt) => {
+      const cold = coldBootTransport((attempt) => {
         if (attempt === 2) {
           stopDuringRetry()
         }
@@ -94,7 +80,7 @@ describeOnPosix.each([
     })
 
     it('starts no retry loop for a distro stopped before the retry', async () => {
-      const cold = coldBootTransport(proven)
+      const cold = coldBootTransport()
       try {
         expect((await execCommand(cold.transport, 'echo first')).trim()).toBe('first')
         cold.stop()
@@ -109,7 +95,7 @@ describeOnPosix.each([
     })
 
     it('lets later commands use loops after a stop refused one during connect', async () => {
-      const cold = coldBootTransport(proven)
+      const cold = coldBootTransport()
       try {
         cold.stop()
         // On the shared base the refusal comes from the spawn gate, inside the loop pool's start.

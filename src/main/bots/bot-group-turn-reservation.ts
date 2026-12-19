@@ -28,13 +28,11 @@ export async function reserveGroupTurns(
   completed: Awaited<ReturnType<typeof completedGroupReplies>>
 }> {
   const page = groups.store.roomMessages(group.id, threadId, 40)
-  const neverReached = new Set<string>()
   const completed = await completedGroupReplies(
     groups,
     page,
     { groupId: group.id, threadId },
-    isCurrent,
-    neverReached
+    isCurrent
   )
   const contexts = new Map<string, string>()
   if (!isCurrent()) {
@@ -49,7 +47,7 @@ export async function reserveGroupTurns(
       return []
     }
     const operationId = operationIdOf(botId) ?? mintAgentSessionOperationId(Date.now())
-    contexts.set(operationId, botGroupContext(history, completed, member, neverReached))
+    contexts.set(operationId, botGroupContext(history, completed, member))
     const { name: botName, avatar, avatarColor, avatarOutfit, agent } = bot
     return [
       {

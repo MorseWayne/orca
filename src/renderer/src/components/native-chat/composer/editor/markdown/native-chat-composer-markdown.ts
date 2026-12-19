@@ -34,7 +34,6 @@ const stylingKey = new PluginKey<Styling>('nativeChatMarkdownStyling')
 const revealKey = new PluginKey<DecorationSet>('nativeChatMarkdownReveal')
 // Composer editors outlive the components that show them, so settings live by editor.
 const settingsByEditor = new WeakMap<Editor, ComposerMarkdownSettings>()
-const refreshByEditor = new WeakMap<Editor, () => void>()
 
 /** Points an editor's Markdown styling at the setting and the mounted composer's language picker. */
 export function configureComposerMarkdown(
@@ -49,7 +48,7 @@ export function configureComposerMarkdown(
     (stylingKey.getState(view.state)?.enabled !== settings.enabled ||
       previous?.colorScheme !== settings.colorScheme)
   ) {
-    refreshByEditor.get(editor)?.()
+    view.dispatch(view.state.tr.setMeta(stylingKey, true))
   }
 }
 
@@ -104,8 +103,7 @@ export const NativeChatComposerMarkdown = Extension.create({
       () => settings()?.colorScheme ?? readElementColorScheme(view?.dom ?? null)
     )
     const setFocused = (target: EditorView, focused: boolean): boolean => {
-      // Mid-composition focus waits for compositionend's redraw, which reconciles it.
-      if (!target.composing && stylingKey.getState(target.state)?.focused !== focused) {
+      if (stylingKey.getState(target.state)?.focused !== focused) {
         target.dispatch(target.state.tr.setMeta(stylingKey, { focused }))
       }
       return false
@@ -121,13 +119,12 @@ export const NativeChatComposerMarkdown = Extension.create({
               previous,
               readStylingMeta(tr.getMeta(stylingKey)),
               state,
-              view?.composing ? previous.enabled : settings()?.enabled === true,
+              settings()?.enabled === true,
               highlights
             )
         },
         view: (editorView) => {
           view = editorView
-          refreshByEditor.set(editor, scheduleRefresh)
           const resolveScheme = (): SyntaxColorScheme =>
             settings()?.colorScheme ?? readElementColorScheme(editorView.dom)
           let lastScheme = resolveScheme()
@@ -140,7 +137,11 @@ export const NativeChatComposerMarkdown = Extension.create({
           }
           const unsubscribeDocumentScheme = subscribeDocumentColorScheme(onSchemeChange)
           // A composer shown again picks up any redraw its hidden time skipped.
-          scheduleRefresh()
+          queueMicrotask(() => {
+            if (!editorView.isDestroyed) {
+              editorView.dispatch(editorView.state.tr.setMeta(stylingKey, true))
+            }
+          })
           return {
             // A composer switching drafts swaps in fresh plugin state, unstyled and unfocused.
             update: (current) => {
@@ -151,7 +152,7 @@ export const NativeChatComposerMarkdown = Extension.create({
                   styling.focused !== current.hasFocus())
               ) {
                 queueMicrotask(() => {
-                  if (!current.isDestroyed && !current.composing) {
+                  if (!current.isDestroyed) {
                     current.dispatch(
                       current.state.tr.setMeta(stylingKey, { focused: current.hasFocus() })
                     )
@@ -160,7 +161,6 @@ export const NativeChatComposerMarkdown = Extension.create({
               }
             },
             destroy: () => {
-              refreshByEditor.delete(editor)
               unsubscribeDocumentScheme()
               view = null
               highlights.keep(new Set())
@@ -175,9 +175,8 @@ export const NativeChatComposerMarkdown = Extension.create({
             mousedown: (target, event) => handleStylingClick(target, event, settings()),
             // Styling held still through the composition; redraw it for the committed text.
             compositionend: (target) => {
-              // A composition started right after this one keeps its layout until it ends too.
               setTimeout(() => {
-                if (!target.isDestroyed && !target.composing) {
+                if (!target.isDestroyed) {
                   target.dispatch(
                     target.state.tr.setMeta(stylingKey, refreshAfterComposition || 'edited')
                   )

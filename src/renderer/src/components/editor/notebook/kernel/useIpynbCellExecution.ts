@@ -18,7 +18,7 @@ import {
   useUncommittedRunKeys,
   type QueuedCell
 } from './ipynb-kernel-store'
-import { parseIpynb, type ParsedIpynb } from '../document/ipynb-parse'
+import { parseIpynb } from '../document/ipynb-parse'
 import '../document/useIpynbDocumentEditing'
 import { getIpynbCellKey } from '../document/ipynb-source-drafts'
 
@@ -49,7 +49,6 @@ type UseIpynbCellExecutionArgs = {
   worktreeId: string
   /** The workspace root, where the search for a project `.venv` stops. */
   rootPath: string | null
-  notebook?: ParsedIpynb | null
   flushSourceDrafts: () => string
   applyContent: (content: string) => void
 }
@@ -58,7 +57,6 @@ export function useIpynbCellExecution({
   filePath,
   worktreeId,
   rootPath,
-  notebook: displayed,
   flushSourceDrafts,
   applyContent
 }: UseIpynbCellExecutionArgs) {
@@ -73,8 +71,7 @@ export function useIpynbCellExecution({
     const latestContent = flushSourceDrafts()
     let nextContent = latestContent
     try {
-      const notebook = parseIpynb(latestContent)
-      const { cells } = notebook
+      const cells = parseIpynb(latestContent).cells
       const updates: {
         index: number
         outputs: Record<string, unknown>[]
@@ -92,7 +89,7 @@ export function useIpynbCellExecution({
           })
         }
       }
-      nextContent = updateIpynbCellRuns(notebook, updates)
+      nextContent = updateIpynbCellRuns(latestContent, updates)
     } catch {
       // An unparseable document has no cells to take outputs; drop them.
     }
@@ -106,7 +103,7 @@ export function useIpynbCellExecution({
 
   const run = (indexes: number[]): void => {
     const drafted = flushSourceDrafts()
-    const notebook = displayed?.sourceText === drafted ? displayed : parseIpynb(drafted)
+    const notebook = parseIpynb(drafted)
     const codeIndexes = indexes.filter((index) => notebook.cells[index]?.kind === 'code')
     if (codeIndexes.length === 0) {
       return
@@ -120,11 +117,11 @@ export function useIpynbCellExecution({
       return
     }
     // Why: id-less (nbformat 4.4) cells are keyed by index, so a move mid-run would misroute output.
-    const content = withIpynbCellIds(notebook)
+    const content = withIpynbCellIds(drafted)
     if (content !== drafted) {
       applyContent(content)
     }
-    const { cells } = content === drafted ? notebook : parseIpynb(content)
+    const { cells } = parseIpynb(content)
     const queued = codeIndexes.flatMap((index) => {
       const cell = cells[index]
       return cell ? [{ key: getIpynbCellKey(cell, index), code: cell.source }] : []
@@ -145,8 +142,7 @@ export function useIpynbCellExecution({
   }
 
   const clearAllOutputs = (): void => {
-    const text = flushSourceDrafts()
-    applyContent(clearIpynbOutputs(displayed?.sourceText === text ? displayed : text))
+    applyContent(clearIpynbOutputs(flushSourceDrafts()))
     forgetFinishedRuns(filePath)
   }
 

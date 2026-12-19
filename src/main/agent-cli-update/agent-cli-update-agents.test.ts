@@ -112,15 +112,7 @@ describe('Homebrew-owned installs', () => {
       npm('opencode-ai'),
       UPGRADE
     ],
-    ['kimi', 'linux', '2.10.0', `${BREW}/${KIMI}`, formula('kimi-code'), brew('kimi-code')],
-    [
-      'devin',
-      'darwin',
-      '3000.1.27',
-      '/opt/homebrew/Caskroom/devin-cli/3000.1.27/bin/devin',
-      cask('devin-cli'),
-      brew('--cask devin-cli')
-    ]
+    ['kimi', 'linux', '2.10.0', `${BREW}/${KIMI}`, formula('kimi-code'), brew('kimi-code')]
   ] as const)('%s on %s, %s at %s', (agent, os, installed, realPath, source, plan) => {
     Object.defineProperty(process, 'platform', { configurable: true, value: os })
     const definition = agentCliUpdateDefinition(agent)

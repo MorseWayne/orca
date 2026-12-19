@@ -34,7 +34,8 @@ import {
 } from './journal-sql-reader-retention'
 import {
   JournalSqlReaderIdleShrink,
-  retireJournalReaderSlot
+  retireJournalReaderSlot,
+  shrinkIdleBurstReaders
 } from './journal-sql-reader-burst-shrink'
 import { JournalSqlReaderCoalescing } from './journal-sql-reader-coalescing'
 
@@ -43,18 +44,22 @@ export class JournalSqlReaderPool {
   private readonly overlaps = new JournalTurnOverlapBatch(this)
   private readonly slots: ReaderSlot[] = []
   private readonly retiring = new Set<Promise<void>>()
-  private readonly idleShrink = new JournalSqlReaderIdleShrink(this.slots, (index, fullyIdle) => {
-    const slot = this.slots[index]!
-    if (this.closed || slot.pendingCount > 0 || slot === this.forkSlot) {
-      return
-    }
-    if (slot === this.conversionSlot) {
-      if (!fullyIdle) {
-        return
-      }
-      this.conversionSlot = undefined
-    }
-    retireJournalReaderSlot(this.slots, index, this.replaced, this.retiring)
+  private readonly idleShrink = new JournalSqlReaderIdleShrink({
+    onBurstShrink: () =>
+      !this.closed &&
+      shrinkIdleBurstReaders(
+        this.slots,
+        [this.forkSlot, this.conversionSlot],
+        this.replaced,
+        this.retiring
+      ),
+    onWarmShrink: () =>
+      !this.closed &&
+      shrinkIdleBurstReaders(this.slots, [this.forkSlot], this.replaced, this.retiring, 0, (r) => {
+        if (this.conversionSlot === r) {
+          this.conversionSlot = undefined
+        }
+      })
   })
   private closed = false
   private closing?: Promise<void>
@@ -300,7 +305,7 @@ export class JournalSqlReaderPool {
       )
       this.slots.push(slot)
     }
-    this.idleShrink.onSlotUsed(slot!)
+    this.idleShrink.onSlotUsed(this.slots.length, this.slots.indexOf(slot!))
     return slot!
   }
 

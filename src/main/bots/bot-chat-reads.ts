@@ -1,10 +1,6 @@
 // What bot background work reads from a bot's chats: bounded journal windows, never a whole chat.
 import type { AgentJournalSnapshot } from '../../shared/agent-session/journal/agent-session-journal-types'
-import { refusedBeforeWrite } from '../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
-import {
-  indexBotGroupTurnStretches,
-  indexedSubmissionOf
-} from '../../shared/bots/bot-group-journal'
+import { indexBotGroupTurnStretches } from '../../shared/bots/bot-group-journal'
 import type {
   BotGroupTakesOver,
   BotGroupTurnStretch
@@ -30,9 +26,7 @@ export type BotChatReads = {
     sessionId: string,
     turns: readonly { operationId: string; workerDispatchIds?: readonly string[] }[],
     signal?: AbortSignal,
-    takesOver?: BotGroupTakesOver,
-    /** Filled with the operations whose latest send was refused before reaching the agent. */
-    neverReached?: Set<string>
+    takesOver?: BotGroupTakesOver
   ) => Promise<Map<string, BotGroupTurnStretch>>
 }
 
@@ -179,28 +173,22 @@ export function botChatReads(runtime: OrcaRuntimeService): BotChatReads {
     // Tool calls and reasoning are nearly all of a long chat, and can pass the reader's reply limit.
     messagesSince: (sessionId, since) =>
       window(sessionId, { observedSince: since, turnShape: true, withoutReasoning: true }),
-    turnItems: async (sessionId, turns, signal, takesOver, neverReached) => {
+    turnItems: async (sessionId, turns, signal, takesOver) => {
       if (turns.length === 0) {
         return new Map()
       }
-      const snapshot = await window(
-        sessionId,
-        {
-          operationIds: turns.map((turn) => turn.operationId),
-          throughAnchoredTurns: true,
-          anchorsOnly: true
-        },
-        signal
+      const read = indexBotGroupTurnStretches(
+        await window(
+          sessionId,
+          {
+            operationIds: turns.map((turn) => turn.operationId),
+            throughAnchoredTurns: true,
+            anchorsOnly: true
+          },
+          signal
+        ),
+        takesOver
       )
-      const read = indexBotGroupTurnStretches(snapshot, takesOver)
-      if (neverReached) {
-        for (const { operationId } of turns) {
-          const submission = indexedSubmissionOf(snapshot, operationId)
-          if (submission && refusedBeforeWrite(submission)) {
-            neverReached.add(operationId)
-          }
-        }
-      }
       return new Map(
         turns.map((turn) => [turn.operationId, read(turn.operationId, turn.workerDispatchIds)])
       )

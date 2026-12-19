@@ -6,7 +6,6 @@ import { EditorContent } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import { RichMarkdownTableOfContentsCollapse } from '../viewport/RichMarkdownTableOfContentsCollapse'
 import { useRichMarkdownCodeWrap } from '../code-blocks/rich-markdown-code-wrap'
-import { RichMarkdownEditorShell } from './RichMarkdownEditorShell'
 import { RichMarkdownToolbar } from '../commands/RichMarkdownToolbar'
 import { RichMarkdownSearchBar } from '../search/RichMarkdownSearchBar'
 import { RichMarkdownSlashMenu } from '../commands/RichMarkdownSlashMenu'
@@ -214,14 +213,13 @@ export function RichMarkdownEditorSurface({
           onNavigate={onNavigateTableOfContentsItem}
         />
       </RichMarkdownTableOfContentsCollapse>
-      <RichMarkdownEditorShell
-        editor={editor}
-        editorFontZoomLevel={editorFontZoomLevel}
-        rootRef={rootRef}
-        onFocusLeave={onFocusLeave}
-        scrollContainerRef={scrollContainerRef}
-        reviewRailExpanded={reviewRailExpanded}
-        annotationPopoverFrom={annotationPopover?.from}
+      <div
+        ref={rootRef}
+        onBlur={onFocusLeave}
+        className={`rich-markdown-editor-shell ${
+          reviewRailExpanded ? 'has-rich-markdown-review-notes' : ''
+        }`.trim()}
+        style={{ '--editor-font-zoom-level': editorFontZoomLevel } as React.CSSProperties}
       >
         <RichMarkdownToolbar
           editor={editor}
@@ -356,7 +354,7 @@ export function RichMarkdownEditorSurface({
           onCopyNotes={onCopyReviewNotes}
           onDelivered={onReviewNotesDelivered}
         />
-      </RichMarkdownEditorShell>
+      </div>
     </div>
   )
 }

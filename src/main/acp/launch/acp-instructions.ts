@@ -19,7 +19,6 @@ import {
   writeOpenCodeInstructionsConfigDir
 } from '../../opencode/opencode-instructions-config-dir'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 
 /** What a launch adds so the agent's own system prompt carries the instructions. */
 export type AcpInstructionsLaunch = {
@@ -131,10 +130,7 @@ export const deliverAntigravityInstructions: AcpInstructionsDelivery = {
  *  replacing them. */
 function inlineConfigInstructions(variable: string): AcpInstructionsLaunchInput {
   return async ({ env, file }) => {
-    const content = withOpenCodeInstructionsFile(
-      readEnvironmentVariable(env, variable),
-      await file()
-    )
+    const content = withOpenCodeInstructionsFile(env[variable], await file())
     return content === null ? null : { env: { [variable]: content } }
   }
 }
@@ -264,7 +260,7 @@ export const deliverCopilotInstructions = givenEachStart(async ({ text, folder, 
   if (dir.includes(',')) {
     return null
   }
-  const inherited = readEnvironmentVariable(env, 'COPILOT_CUSTOM_INSTRUCTIONS_DIRS')?.trim()
+  const inherited = env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS?.trim()
   return { env: { COPILOT_CUSTOM_INSTRUCTIONS_DIRS: inherited ? `${inherited},${dir}` : dir } }
 })
 

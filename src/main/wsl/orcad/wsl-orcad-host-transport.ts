@@ -34,7 +34,7 @@ import {
 } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-idle-exit'
 import type { WslOrcadHostTarget } from './wsl-orcad-host-target'
 import { pinnedWslHostLinuxUser } from './wsl-orcad-host-user'
-import { isNoBootRefusal } from './wsl-orcad-connection-errors'
+import { WslDistroNotRunningError } from './wsl-orcad-connection-errors'
 
 export type WslOrcadHostTransport = OrcadHostTransport & {
   getTarget(): WslOrcadHostTarget
@@ -42,10 +42,9 @@ export type WslOrcadHostTransport = OrcadHostTransport & {
   dispose(): void
   /**
    * Runs `check` right before every wsl.exe this transport (or one derived from it) starts; a throw
-   * refuses the spawn. A command's own wsl.exe first awaits `prove`, which a loop's sync start
-   * cannot. Returns the unregister.
+   * refuses the spawn. Returns the unregister.
    */
-  gateSpawns(check: () => void, prove?: () => Promise<void>): () => void
+  gateSpawns(check: () => void): () => void
 }
 
 export type WslOrcadHostTransportOptions = {
@@ -99,7 +98,6 @@ export function createWslOrcadHostTransport(
     return commandLineLength([program, ...args]) <= MAX_COMMAND_LINE_CHARS
   }
   const spawnGates = new Set<() => void>()
-  const spawnProofs = new Set<() => Promise<void>>()
   const spawnWsl = (shellArgs: string[]) => {
     // Checked at the spawn itself: a command can wait (e.g. on a loop self-test) after its caller's
     // own check, and a stop heard meanwhile must not let this wsl.exe boot the distro again.
@@ -136,17 +134,17 @@ export function createWslOrcadHostTransport(
           // while idle or busy after it, may be a terminate. Why note here: the stop's own note
           // (holder exit, bridge) can land after the fallback or replacement spawn, or never. An
           // ungated (user) transport notes nothing: its next wsl.exe may boot the distro anyway.
-          // At most one note per loop: it proves nothing, so the fence makes the fallback prove the
-          // distro runs first, and refuses it only if a running list omits it. A guest whose loop
-          // always ends before answering (other than 97/98) has a wsl.exe that cannot start it, so
-          // a direct one fails too.
+          // At most one note per loop: the fence then fails the command, and no-boot reconnects
+          // follow the supervisor's backoff. A guest whose loop always ends before answering
+          // (other than 97/98) has a wsl.exe that cannot start it, so a direct one fails too.
           onUnrequestedLoopExit: () => {
             if (spawnGates.size > 0) {
               noteWslDistroMayHaveStopped(target.distro)
             }
           },
           spawnRefused: (error) =>
-            isNoBootRefusal(error) || (error instanceof Error && error.name === 'AbortError')
+            error instanceof WslDistroNotRunningError ||
+            (error instanceof Error && error.name === 'AbortError')
         })
   const open = async (
     shellArgs: string[],
@@ -155,9 +153,6 @@ export function createWslOrcadHostTransport(
   ): Promise<RemoteCommandChannel> => {
     if (execOptions?.signal?.aborted || options.signal?.aborted) {
       throw createSshOperationAbortError()
-    }
-    for (const prove of spawnProofs) {
-      await prove()
     }
     const child = spawnWsl(shellArgs)
     const channel = wrapWslCommandProcess(child)
@@ -217,16 +212,10 @@ export function createWslOrcadHostTransport(
       // The base transport owns the loops; a fenced one shares them.
       dispose: () => (fence ? undefined : loops?.dispose()),
       withCommandFence: (next) => build(next),
-      gateSpawns: (check, prove) => {
+      gateSpawns: (check) => {
         spawnGates.add(check)
-        if (prove) {
-          spawnProofs.add(prove)
-        }
         return () => {
           spawnGates.delete(check)
-          if (prove) {
-            spawnProofs.delete(prove)
-          }
         }
       },
       // Without systemd, nohup children die with wsl.exe; launch orcad in a new session.

@@ -5,24 +5,17 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
 
 const DEFAULT_LOCATION = 'global'
 
 function gcloudConfigDirectory(env: Readonly<Record<string, string>>): string {
-  const cloudsdkConfig = readEnvironmentVariable(env, 'CLOUDSDK_CONFIG')
-  if (cloudsdkConfig) {
-    return cloudsdkConfig
+  if (env.CLOUDSDK_CONFIG) {
+    return env.CLOUDSDK_CONFIG
   }
-  if (process.platform === 'win32') {
-    const appData = readEnvironmentVariable(env, 'APPDATA')
-    if (appData) {
-      return join(appData, 'gcloud')
-    }
+  if (process.platform === 'win32' && env.APPDATA) {
+    return join(env.APPDATA, 'gcloud')
   }
-  const home =
-    readEnvironmentVariable(env, 'HOME') ?? readEnvironmentVariable(env, 'USERPROFILE') ?? homedir()
-  return join(home, '.config', 'gcloud')
+  return join(env.HOME ?? env.USERPROFILE ?? homedir(), '.config', 'gcloud')
 }
 
 const AdcFileSchema = lazyZodSchema(() =>
@@ -48,7 +41,7 @@ async function readGcloudProject(
   env: Readonly<Record<string, string>>
 ): Promise<string | null> {
   const active =
-    readEnvironmentVariable(env, 'CLOUDSDK_ACTIVE_CONFIG_NAME') ||
+    env.CLOUDSDK_ACTIVE_CONFIG_NAME ||
     (await readFile(join(configDirectory, 'active_config'), 'utf8').catch(() => '')).trim() ||
     'default'
   const ini = await readFile(
@@ -73,7 +66,7 @@ async function readGcloudProject(
 /** The ADC file Google's libraries read: GOOGLE_APPLICATION_CREDENTIALS, else gcloud's default. */
 export function agentPlatformCredentialsFile(env: Readonly<Record<string, string>>): string {
   return (
-    readEnvironmentVariable(env, 'GOOGLE_APPLICATION_CREDENTIALS') ||
+    env.GOOGLE_APPLICATION_CREDENTIALS ||
     join(gcloudConfigDirectory(env), 'application_default_credentials.json')
   )
 }
@@ -87,14 +80,13 @@ export async function resolveAgentPlatformProject(
   const adcFile = agentPlatformCredentialsFile(env)
   const project =
     saved.gcpProject ||
-    readEnvironmentVariable(env, 'GOOGLE_CLOUD_PROJECT') ||
+    env.GOOGLE_CLOUD_PROJECT ||
     (await readAdcProject(adcFile)) ||
-    readEnvironmentVariable(env, 'CLOUDSDK_CORE_PROJECT') ||
+    env.CLOUDSDK_CORE_PROJECT ||
     (await readGcloudProject(configDirectory, env))
   return {
     project: project || null,
-    location:
-      saved.gcpLocation || readEnvironmentVariable(env, 'GOOGLE_CLOUD_LOCATION') || DEFAULT_LOCATION
+    location: saved.gcpLocation || env.GOOGLE_CLOUD_LOCATION || DEFAULT_LOCATION
   }
 }
 
@@ -105,11 +97,10 @@ export async function agentPlatformEnvironment(
 ): Promise<Record<string, string>> {
   const { project, location } = await resolveAgentPlatformProject(saved, env)
   // Google's Go client finds ADC under HOME, not CLOUDSDK_CONFIG, so name the file Orca read.
-  const explicitCredentials = readEnvironmentVariable(env, 'GOOGLE_APPLICATION_CREDENTIALS')
-  const cloudsdkConfig = readEnvironmentVariable(env, 'CLOUDSDK_CONFIG')
-  const adcFile =
-    !explicitCredentials && cloudsdkConfig
-      ? join(cloudsdkConfig, 'application_default_credentials.json')
+  const adcFile = env.GOOGLE_APPLICATION_CREDENTIALS
+    ? null
+    : env.CLOUDSDK_CONFIG
+      ? join(env.CLOUDSDK_CONFIG, 'application_default_credentials.json')
       : null
   const adcExists = adcFile ? (await stat(adcFile).catch(() => null))?.isFile() === true : false
   return {

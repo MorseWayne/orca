@@ -83,15 +83,16 @@ export function getMatchingJiraSites(
 }
 
 export function isResolvedJiraIssueMatch(
+  parsed: ParsedJiraIssueUrl,
   site: JiraSite,
-  issue: Pick<JiraIssue, 'key' | 'siteId' | 'url'>
+  issue: JiraIssue
 ): boolean {
-  // Jira resolves old keys after a move and returns the current key on the same site.
   const canonical = parseJiraIssueUrl(issue.url)
   return (
+    issue.key.toUpperCase() === parsed.issueKey &&
     issue.siteId === site.id &&
     canonical !== null &&
-    canonical.issueKey === issue.key.toUpperCase() &&
+    canonical.issueKey === parsed.issueKey &&
     getMatchingJiraSites(canonical, [site]).length === 1
   )
 }

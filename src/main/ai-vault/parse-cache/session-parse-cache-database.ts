@@ -14,10 +14,7 @@ import type {
 } from './session-parse-cache-store'
 import { readScopeCwdRows, writeScopeCwdRows } from './session-scope-cwds-table'
 import { ensureSideTables } from './session-resume-points-table'
-import {
-  parsePersistedSessionParseCacheRow,
-  serializeSessionDependencies
-} from './session-parse-cache-row'
+import { parsePersistedSessionParseCacheRow } from './session-parse-cache-row'
 import { activeParseCacheTrace, traceUnscopedParseCacheError } from './session-parse-cache-trace'
 
 import {
@@ -106,7 +103,7 @@ export class SessionParseCacheDatabase {
               entry.mtimeMs,
               entry.sizeBytes,
               entry.platform,
-              serializeSessionDependencies(entry),
+              entry.sidecar === undefined ? null : JSON.stringify(entry.sidecar),
               JSON.stringify(entry.session),
               JSON.stringify(entry.skippedRecords ?? []),
               seenAt
