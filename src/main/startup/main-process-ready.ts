@@ -1,3 +1,6 @@
+import { mkdir } from 'node:fs/promises'
+import { isWorkerPolicyPreview } from '../../shared/app-lifecycle/identity/worker-policy-preview'
+import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { ORCA_DESKTOP_CORE_OWNER_IS_BACKEND } from '../../shared/backend/desktop-core-owner-switch'
 import { BrowserHubClosedError } from '../browser/hub/browser-hub-loader'
 import { mainProcessState as state } from './main-process-state'
@@ -17,6 +20,9 @@ export async function initializeMainProcessReady(
     )
   }
   try {
+    if (isWorkerPolicyPreview()) {
+      await mkdir(getAppEnvironment().getPath('home'), { recursive: true, mode: 0o700 })
+    }
     if (ORCA_DESKTOP_CORE_OWNER_IS_BACKEND && !state.isServeMode) {
       const { initializeBackendOwnedMainProcessReady } =
         await import('./main-process-ready-backend')

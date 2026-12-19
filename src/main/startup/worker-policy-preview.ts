@@ -1,4 +1,3 @@
-import { existsSync, mkdirSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { workerPolicyPreviewCommit } from '../../shared/app-lifecycle/identity/worker-policy-preview'
 
@@ -20,16 +19,11 @@ export function configurePreviewProfile(
   const root = app.commandLine.hasSwitch('user-data-dir')
     ? app.getPath('userData')
     : join(appData, `orca-policy-${preview.slice(0, 12)}`)
-  const regular = join(appData, 'orca')
-  const path = relative(
-    existsSync(regular) ? realpathSync(regular) : regular,
-    existsSync(root) ? realpathSync(root) : root
-  )
+  const path = relative(join(appData, 'orca'), root)
   if (!isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`)) {
     throw new Error('The R8 preview cannot use the regular Orca profile.')
   }
   const home = join(root, 'home')
-  mkdirSync(home, { recursive: true, mode: 0o700 })
   app.setPath('userData', root)
   app.setPath('sessionData', root)
   app.setPath('home', home)
